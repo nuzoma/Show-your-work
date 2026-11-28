@@ -312,14 +312,22 @@ async function startServer() {
       return;
     }
 
+    const isAuthorComment = reviewer.id === project.authorId;
     const cleanBody = (body || '').trim();
-    const cleanNext = (nextStep || '').trim();
+    const cleanNext = isAuthorComment ? '' : (nextStep || '').trim();
     if (!cleanBody && !cleanNext) {
-      res.status(400).json({ error: 'Write a quick observation before submitting.' });
+      res
+        .status(400)
+        .json({
+          error: isAuthorComment
+            ? 'Write a comment before posting.'
+            : 'Write a quick observation before submitting.',
+        });
       return;
     }
 
     const validPin =
+      !isAuthorComment &&
       pin &&
       typeof pin.x === 'number' &&
       typeof pin.y === 'number' &&
@@ -354,11 +362,11 @@ async function startServer() {
     const { id } = req.params;
     const { actorId, mark } = req.body as {
       actorId?: string;
-      mark?: FeedbackMark;
+      mark?: FeedbackMark | null;
     };
 
-    if (mark !== 'helpful' && mark !== 'improved') {
-      res.status(400).json({ error: 'Mark must be helpful or improved.' });
+    if (mark !== 'helpful' && mark !== 'improved' && mark !== null) {
+      res.status(400).json({ error: 'Mark must be helpful, improved, or null.' });
       return;
     }
 
@@ -379,13 +387,14 @@ async function startServer() {
       res.status(400).json({ error: 'Creators cannot mark their own comments.' });
       return;
     }
-    if (fb.mark !== null) {
-      res.status(409).json({ error: 'This feedback has already been marked.' });
-      return;
-    }
 
-    fb.mark = mark;
-    fb.markedAt = new Date().toISOString();
+    if (mark === null) {
+      fb.mark = null;
+      delete fb.markedAt;
+    } else {
+      fb.mark = mark;
+      fb.markedAt = new Date().toISOString();
+    }
     saveStore(store);
     res.json({ feedback: fb });
   });

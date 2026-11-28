@@ -13,6 +13,7 @@ import {
   MessageCircleQuestion,
   Plus,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Upload,
   X,
@@ -41,7 +42,10 @@ interface ProjectDetailProps {
     projectId: string,
     payload: { body: string; nextStep?: string; pin?: FeedbackPin }
   ) => Promise<void>;
-  onMarkFeedback: (feedbackId: string, mark: FeedbackMark) => Promise<void>;
+  onMarkFeedback: (
+    feedbackId: string,
+    mark: FeedbackMark | null
+  ) => Promise<void>;
   onToggleHide: (feedbackId: string, hidden: boolean) => Promise<void>;
   onReportFeedback: (feedbackId: string, reason: string) => Promise<void>;
   onPostUpdate: (
@@ -155,7 +159,7 @@ export function ProjectDetail({
   }, [users, allProjects, allFeedback]);
 
   function handleImageClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (!showPins) return;
+    if (!showPins || isCreator) return;
     if (!currentUser) {
       onOpenAuthModal();
       return;
@@ -184,8 +188,12 @@ export function ProjectDetail({
       onOpenAuthModal();
       return;
     }
-    if (!body.trim() && !nextStep.trim()) {
-      setFormError('Write a brief note on what works or what you would change.');
+    if (!body.trim() && (isCreator || !nextStep.trim())) {
+      setFormError(
+        isCreator
+          ? 'Write a comment or reply before posting.'
+          : 'Write a brief note on what works or what you would change.'
+      );
       return;
     }
     setSubmitting(true);
@@ -193,21 +201,24 @@ export function ProjectDetail({
     try {
       await onSubmitFeedback(project.id, {
         body: body.trim(),
-        nextStep: showNextStep && nextStep.trim() ? nextStep.trim() : undefined,
-        pin: draftPin || undefined,
+        nextStep:
+          !isCreator && showNextStep && nextStep.trim()
+            ? nextStep.trim()
+            : undefined,
+        pin: !isCreator ? draftPin || undefined : undefined,
       });
       setBody('');
       setNextStep('');
       setShowNextStep(false);
       setDraftPin(null);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not post feedback.');
+      setFormError(err instanceof Error ? err.message : 'Could not post comment.');
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleMark(feedbackId: string, mark: FeedbackMark) {
+  async function handleMark(feedbackId: string, mark: FeedbackMark | null) {
     if (!isCreator) return;
     setMarkingId(feedbackId);
     try {
@@ -309,7 +320,9 @@ export function ProjectDetail({
                     <MapPin className="w-3.5 h-3.5 text-[#4F46E5]" aria-hidden="true" />
                     <span>
                       {showPins
-                        ? currentUser
+                        ? isCreator
+                          ? 'Reviewer feedback pins on your image'
+                          : currentUser
                           ? 'Click anywhere on the image to pin feedback'
                           : 'Sign in and click the image to drop a feedback pin'
                         : 'Pins hidden'}
@@ -342,7 +355,7 @@ export function ProjectDetail({
                 <div
                   onClick={handleImageClick}
                   className={`relative rounded-xl overflow-hidden ${craftTheme.cardTint} select-none ${
-                    showPins ? 'cursor-crosshair' : 'cursor-default'
+                    showPins && !isCreator ? 'cursor-crosshair' : 'cursor-default'
                   }`}
                 >
                   <img
@@ -714,7 +727,7 @@ export function ProjectDetail({
             </p>
           </div>
 
-          {/* Middle: Progressive Feedback Form */}
+          {/* Middle: Reviewer Structured Feedback Form OR Creator Reply Form */}
           <form
             onSubmit={handleFeedbackSubmit}
             className="bg-white rounded-2xl p-5 border border-[#E5E7EB]/80 shadow-[0_2px_14px_rgba(17,24,39,0.04)] space-y-3.5"
@@ -724,14 +737,14 @@ export function ProjectDetail({
                 htmlFor="feedback-body"
                 className="text-sm font-semibold text-[#111827]"
               >
-                Leave Structured Feedback
+                {isCreator ? 'Add a Comment or Reply' : 'Leave Structured Feedback'}
               </label>
               <span className="text-xs text-[#6B7280]">
-                {project.craft}
+                {isCreator ? 'Project author' : project.craft}
               </span>
             </div>
 
-            {draftPin && (
+            {!isCreator && draftPin && (
               <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EEF2FF] border border-[#E0E7FF] text-xs text-[#111827]">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <MapPin className="w-3.5 h-3.5 text-[#4F46E5]" aria-hidden="true" />
@@ -750,50 +763,56 @@ export function ProjectDetail({
             <textarea
               ref={textareaRef}
               id="feedback-body"
-              rows={4}
+              rows={isCreator ? 3 : 4}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="What works? What would you change?"
+              placeholder={
+                isCreator
+                  ? 'Reply to a reviewer, clarify a constraint, or add extra context...'
+                  : 'What works? What would you change?'
+              }
               className="w-full px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
             />
 
-            {!showNextStep ? (
-              <button
-                type="button"
-                onClick={() => setShowNextStep(true)}
-                className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer transition-colors"
-              >
-                [+ Add one suggested next step]
-              </button>
-            ) : (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="feedback-next-step"
-                    className="text-xs font-medium text-[#111827]"
-                  >
-                    One Suggested Next Step (Optional)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNextStep(false);
-                      setNextStep('');
-                    }}
-                    className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
-                  >
-                    Remove
-                  </button>
+            {!isCreator && (
+              !showNextStep ? (
+                <button
+                  type="button"
+                  onClick={() => setShowNextStep(true)}
+                  className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer transition-colors"
+                >
+                  [+ Add one suggested next step]
+                </button>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="feedback-next-step"
+                      className="text-xs font-medium text-[#111827]"
+                    >
+                      One Suggested Next Step (Optional)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNextStep(false);
+                        setNextStep('');
+                      }}
+                      className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <textarea
+                    id="feedback-next-step"
+                    rows={2}
+                    value={nextStep}
+                    onChange={(e) => setNextStep(e.target.value)}
+                    placeholder="Suggest one concrete change the creator could try next..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
+                  />
                 </div>
-                <textarea
-                  id="feedback-next-step"
-                  rows={2}
-                  value={nextStep}
-                  onChange={(e) => setNextStep(e.target.value)}
-                  placeholder="Suggest one concrete change the creator could try next..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
-                />
-              </div>
+              )
             )}
 
             {formError && <p className="text-xs text-[#EF4444] font-medium">{formError}</p>}
@@ -801,7 +820,7 @@ export function ProjectDetail({
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-xs text-[#6B7280] truncate">
                 {currentUser
-                  ? `Commenting as ${currentUser.name}`
+                  ? `Posting as ${currentUser.name}`
                   : 'Sign in required to post'}
               </span>
               <button
@@ -811,18 +830,20 @@ export function ProjectDetail({
               >
                 {currentUser
                   ? submitting
-                    ? 'Submitting...'
+                    ? 'Posting...'
+                    : isCreator
+                    ? 'Post Comment'
                     : 'Submit Feedback'
                   : 'Sign In to Submit'}
               </button>
             </div>
           </form>
 
-          {/* Bottom: Existing Feedback Cards */}
+          {/* Bottom: Existing Feedback & Comments */}
           <section className="space-y-3.5">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-sm font-semibold text-[#111827] tabular-nums">
-                Reviews ({projectFeedback.filter((f) => !f.hidden).length})
+                Feedback &amp; Comments ({projectFeedback.filter((f) => !f.hidden).length})
               </h2>
               {isCreator && hiddenCount > 0 && (
                 <button
@@ -858,6 +879,7 @@ export function ProjectDetail({
             ) : (
               visibleFeedback.map((fb) => {
                 const reviewer = userMap.get(fb.reviewerId);
+                const isAuthorComment = fb.reviewerId === project.authorId;
                 const summary = reviewer
                   ? reviewerSummaries.get(reviewer.id)
                   : undefined;
@@ -871,8 +893,14 @@ export function ProjectDetail({
 
                 const canCreatorMark =
                   isCreator &&
+                  !isAuthorComment &&
                   fb.mark === null &&
-                  fb.reviewerId !== currentUser?.id &&
+                  !fb.hidden;
+
+                const canCreatorUndoMark =
+                  isCreator &&
+                  !isAuthorComment &&
+                  fb.mark !== null &&
                   !fb.hidden;
 
                 return (
@@ -894,10 +922,12 @@ export function ProjectDetail({
                         ? 'border-[#4F46E5] ring-2 ring-[#4F46E5]/20'
                         : fb.mark === 'improved'
                         ? 'border-[#10B981]/50'
+                        : isAuthorComment
+                        ? 'bg-[#F8F9FA]/70 border-[#E5E7EB]'
                         : 'border-[#E5E7EB]'
                     }`}
                   >
-                    {/* Reviewer header */}
+                    {/* Reviewer / Author header */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center flex-wrap gap-2">
@@ -924,16 +954,24 @@ export function ProjectDetail({
                               {reviewer.name}
                             </button>
                           )}
-                          {craftRep && craftRep.level !== 'New' && (
-                            <LevelBadge
-                              level={craftRep.level}
-                              craft={project.craft}
-                            />
-                          )}
-                          {summary?.isFoundingReviewer && (
-                            <span className="text-[11px] font-semibold text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded-full">
-                              Founding
+                          {isAuthorComment ? (
+                            <span className="text-[11px] font-semibold text-[#4338CA] bg-[#EEF2FF] px-2 py-0.5 rounded-full">
+                              Author
                             </span>
+                          ) : (
+                            <>
+                              {craftRep && craftRep.level !== 'New' && (
+                                <LevelBadge
+                                  level={craftRep.level}
+                                  craft={project.craft}
+                                />
+                              )}
+                              {summary?.isFoundingReviewer && (
+                                <span className="text-[11px] font-semibold text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded-full">
+                                  Founding
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
                         <div className="text-xs text-[#6B7280] mt-0.5 tabular-nums">
@@ -957,15 +995,15 @@ export function ProjectDetail({
                       )}
                     </div>
 
-                    {/* Critique Body */}
+                    {/* Critique / Comment Body */}
                     {fb.body && (
                       <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line">
                         {fb.body}
                       </p>
                     )}
 
-                    {/* Suggested Next Step */}
-                    {fb.nextStep && (
+                    {/* Suggested Next Step (only for reviewer feedback) */}
+                    {!isAuthorComment && fb.nextStep && (
                       <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#111827] leading-relaxed">
                         <span className="font-semibold">
                           Suggested next step:{' '}
@@ -996,7 +1034,25 @@ export function ProjectDetail({
                       </div>
                     )}
 
-                    {!isCreator && fb.mark === null && (
+                    {/* Creator Undo Mark Action */}
+                    {canCreatorUndoMark && (
+                      <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-[#6B7280]">
+                          You marked this review. Changed your mind?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={markingId === fb.id}
+                          onClick={() => handleMark(fb.id, null)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-full bg-white text-[#6B7280] border border-[#E5E7EB] hover:text-[#111827] hover:border-[#D1D5DB] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                          <span>Undo Mark</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {!isCreator && !isAuthorComment && fb.mark === null && (
                       <p className="text-[11px] text-[#6B7280] pt-1">
                         Only {author?.name || 'the creator'} can mark this review as Was Helpful or Improved My Work.
                       </p>

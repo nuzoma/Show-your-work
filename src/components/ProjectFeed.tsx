@@ -32,18 +32,24 @@ export function ProjectFeed({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
+  const projectMap = useMemo(
+    () => new Map(projects.map((p) => [p.id, p])),
+    [projects]
+  );
 
   const feedbackStats = useMemo(() => {
     const counts = new Map<string, { total: number; unmarked: number }>();
     for (const f of feedback) {
       if (f.hidden) continue;
+      const proj = projectMap.get(f.projectId);
+      const isAuthorComment = proj?.authorId === f.reviewerId;
       const prev = counts.get(f.projectId) || { total: 0, unmarked: 0 };
       prev.total += 1;
-      if (f.mark === null) prev.unmarked += 1;
+      if (f.mark === null && !isAuthorComment) prev.unmarked += 1;
       counts.set(f.projectId, prev);
     }
     return counts;
-  }, [feedback]);
+  }, [feedback, projectMap]);
 
   const myProjectCount = useMemo(
     () =>

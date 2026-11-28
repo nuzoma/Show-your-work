@@ -190,10 +190,17 @@ export default function App() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not submit feedback.');
     await loadState();
-    showSuccessToast('Feedback posted');
+    showSuccessToast(
+      currentUser && projects.find((p) => p.id === projectId)?.authorId === currentUser.id
+        ? 'Comment posted'
+        : 'Feedback posted'
+    );
   }
 
-  async function handleMarkFeedback(feedbackId: string, mark: FeedbackMark) {
+  async function handleMarkFeedback(
+    feedbackId: string,
+    mark: FeedbackMark | null
+  ) {
     if (!currentUser) return;
     const fb = feedback.find((f) => f.id === feedbackId);
     const project = fb ? projects.find((p) => p.id === fb.projectId) : undefined;
@@ -208,7 +215,9 @@ export default function App() {
     if (res.ok) {
       await loadState();
       showSuccessToast(
-        mark === 'improved'
+        mark === null
+          ? 'Feedback mark undone'
+          : mark === 'improved'
           ? 'Marked as Improved My Work (+2 pts)'
           : 'Marked as Was Helpful (+1 pt)'
       );
