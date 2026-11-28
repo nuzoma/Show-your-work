@@ -93,7 +93,7 @@ export function ProjectDetail({
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
   const author = userMap.get(project.authorId);
-  const isCreator = currentUser?.id === project.authorId;
+  const isCreator = Boolean(currentUser && currentUser.id === project.authorId);
 
   const projectFeedback = useMemo(
     () => allFeedback.filter((f) => f.projectId === project.id),
@@ -208,6 +208,7 @@ export function ProjectDetail({
   }
 
   async function handleMark(feedbackId: string, mark: FeedbackMark) {
+    if (!isCreator) return;
     setMarkingId(feedbackId);
     try {
       await onMarkFeedback(feedbackId, mark);
@@ -269,19 +270,6 @@ export function ProjectDetail({
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Feed</span>
         </button>
-
-        {!isCreator && author && (
-          <span className="text-xs text-[#6B7280]">
-            Want to test marking reviews?{' '}
-            <button
-              type="button"
-              onClick={onOpenAuthModal}
-              className="font-semibold text-[#4F46E5] hover:text-[#4338CA] underline cursor-pointer"
-            >
-              Switch account to {author.name}
-            </button>
-          </span>
-        )}
       </div>
 
       {/* Creator Guidance Strip */}

@@ -195,6 +195,11 @@ export default function App() {
 
   async function handleMarkFeedback(feedbackId: string, mark: FeedbackMark) {
     if (!currentUser) return;
+    const fb = feedback.find((f) => f.id === feedbackId);
+    const project = fb ? projects.find((p) => p.id === fb.projectId) : undefined;
+    if (!project || project.authorId !== currentUser.id) {
+      return;
+    }
     const res = await fetch(`/api/feedback/${feedbackId}/mark`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
