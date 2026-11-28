@@ -1,0 +1,175 @@
+export type Craft =
+  | 'UI/UX'
+  | 'Product Writing'
+  | 'Frontend Dev'
+  | 'Brand Design'
+  | 'Illustration';
+
+export const CRAFTS: Craft[] = [
+  'UI/UX',
+  'Product Writing',
+  'Frontend Dev',
+  'Brand Design',
+  'Illustration',
+];
+
+export type ReputationLevel = 'New' | 'Rising' | 'Trusted' | 'Expert';
+
+export type FeedbackMark = 'helpful' | 'improved';
+
+export interface User {
+  id: string;
+  name: string;
+  role: string;
+  bio: string;
+  primaryCraft: Craft;
+  avatarInitials: string;
+  avatarBg: string;
+  avatarText: string;
+  joinedAt: string;
+}
+
+export interface ProjectUpdate {
+  id: string;
+  imageUrl?: string;
+  note: string;
+  linkedFeedbackId?: string;
+  createdAt: string;
+}
+
+export interface Project {
+  id: string;
+  authorId: string;
+  title: string;
+  craft: Craft;
+  imageUrl?: string;
+  liveUrl?: string;
+  codeSnippet?: string;
+  writingExcerpt?: string;
+  description: string;
+  pinnedQuestion: string;
+  createdAt: string;
+  updates: ProjectUpdate[];
+}
+
+export interface FeedbackReport {
+  reporterId: string;
+  reason: string;
+  createdAt: string;
+}
+
+export interface FeedbackPin {
+  x: number;
+  y: number;
+}
+
+export interface Feedback {
+  id: string;
+  projectId: string;
+  reviewerId: string;
+  craft: Craft;
+  body: string;
+  nextStep?: string;
+  pin?: FeedbackPin;
+  mark: FeedbackMark | null;
+  markedAt?: string;
+  hidden: boolean;
+  reports: FeedbackReport[];
+  createdAt: string;
+}
+
+export interface CraftReputation {
+  craft: Craft;
+  points: number;
+  helpfulCount: number;
+  improvedCount: number;
+  uniqueCreators: number;
+  level: ReputationLevel;
+  nextLevel: ReputationLevel | null;
+  pointsNeeded: number;
+  creatorsNeeded: number;
+}
+
+export interface ReviewerSummary {
+  totalPoints: number;
+  helpfulCount: number;
+  improvedCount: number;
+  totalMarkedCount: number;
+  uniqueCreatorsHelped: number;
+  isFoundingReviewer: boolean;
+  topCraft: CraftReputation;
+  byCraft: Record<Craft, CraftReputation>;
+}
+
+export const CRAFT_THEME: Record<
+  Craft,
+  {
+    bg: string;
+    border: string;
+    text: string;
+    cardTint: string;
+    iconBg: string;
+  }
+> = {
+  'UI/UX': {
+    bg: 'bg-[#E0F2FE]',
+    border: 'border-transparent',
+    text: 'text-[#0369A1]',
+    cardTint: 'bg-[#F0F9FF]',
+    iconBg: 'bg-[#BAE6FD]',
+  },
+  'Product Writing': {
+    bg: 'bg-[#DCFCE7]',
+    border: 'border-transparent',
+    text: 'text-[#15803D]',
+    cardTint: 'bg-[#F0FDF4]',
+    iconBg: 'bg-[#BBF7D0]',
+  },
+  'Frontend Dev': {
+    bg: 'bg-[#EEF2FF]',
+    border: 'border-transparent',
+    text: 'text-[#4338CA]',
+    cardTint: 'bg-[#F5F7FF]',
+    iconBg: 'bg-[#E0E7FF]',
+  },
+  'Brand Design': {
+    bg: 'bg-[#FFEDD5]',
+    border: 'border-transparent',
+    text: 'text-[#C2410C]',
+    cardTint: 'bg-[#FFF7ED]',
+    iconBg: 'bg-[#FED7AA]',
+  },
+  Illustration: {
+    bg: 'bg-[#FCE7F3]',
+    border: 'border-transparent',
+    text: 'text-[#BE185D]',
+    cardTint: 'bg-[#FDF2F8]',
+    iconBg: 'bg-[#FBCFE8]',
+  },
+};
+
+export const LEVEL_THEME: Record<
+  ReputationLevel,
+  { bg: string; border: string; text: string }
+> = {
+  New: {
+    bg: 'bg-[#F3F4F6]',
+    border: 'border-transparent',
+    text: 'text-[#4B5563]',
+  },
+  Rising: {
+    bg: 'bg-[#E0F2FE]',
+    border: 'border-transparent',
+    text: 'text-[#0369A1]',
+  },
+  Trusted: {
+    bg: 'bg-[#F3E8FF]',
+    border: 'border-transparent',
+    text: 'text-[#7E22CE]',
+  },
+  Expert: {
+    bg: 'bg-[#FEF3C7]',
+    border: 'border-transparent',
+    text: 'text-[#B45309]',
+  },
+};

@@ -1,0 +1,6 @@
+{
+  "name": "Show Your Work",
+  "description": "A public critique platform where creators post finished projects for structured feedback and reviewers earn verifiable per-craft reputation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
