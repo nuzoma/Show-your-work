@@ -12,7 +12,6 @@ import {
   Maximize2,
   MessageCircleQuestion,
   Plus,
-  RefreshCw,
   RotateCcw,
   Sparkles,
   Upload,
@@ -283,69 +282,45 @@ export function ProjectDetail({
         </button>
       </div>
 
-      {/* Creator Guidance Strip */}
-      {isCreator && (
-        <div className="mb-6 bg-white rounded-2xl border border-[#E5E7EB] px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="text-sm text-[#111827]">
-            <span className="font-semibold">Your project: </span>
-            <span className="text-[#6B7280]">
-              {unmarkedCount > 0
-                ? `You have ${unmarkedCount} ${
-                    unmarkedCount === 1 ? 'review' : 'reviews'
-                  } waiting—use Was Helpful or Improved My Work below to award points.`
-                : 'When reviewers leave feedback, mark helpful reviews below or post a before/after update.'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowUpdateForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{showUpdateForm ? 'Cancel Update' : 'Post Progress Update'}</span>
-          </button>
-        </div>
-      )}
-
       {/* Split Screen: Left 60% (7 cols) / Right 40% (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* LEFT SIDE: Work Showcase, Description & Progress Updates */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5E7EB]/80 shadow-[0_2px_14px_rgba(17,24,39,0.04)] space-y-5">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB] space-y-5">
             {hasImage && (
               <div className="space-y-2.5">
-                {/* Pinning Toolbar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[#6B7280]">
+                {/* Minimal Pinning Toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
+                  <span className="inline-flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-[#4F46E5]" aria-hidden="true" />
                     <span>
                       {showPins
                         ? isCreator
-                          ? 'Reviewer feedback pins on your image'
+                          ? 'Feedback pins on your image'
                           : currentUser
-                          ? 'Click anywhere on the image to pin feedback'
-                          : 'Sign in and click the image to drop a feedback pin'
+                          ? 'Click image to pin feedback'
+                          : 'Sign in to pin feedback on image'
                         : 'Pins hidden'}
                     </span>
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setShowPins((v) => !v)}
-                      className="px-2.5 py-1 rounded-full bg-[#F8F9FA] border border-[#E5E7EB] text-[#111827] hover:bg-slate-100 font-medium cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:bg-[#F3F4F6] font-medium cursor-pointer transition-colors"
                     >
                       {showPins
-                        ? `Hide Pins (${pinnedItems.length})`
-                        : `Show Pins (${pinnedItems.length})`}
+                        ? `Hide pins (${pinnedItems.length})`
+                        : `Show pins (${pinnedItems.length})`}
                     </button>
                     <button
                       type="button"
                       onClick={() => setLightboxSrc(project.imageUrl || null)}
                       aria-label="Inspect image fullscreen"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F8F9FA] border border-[#E5E7EB] text-[#111827] hover:bg-slate-100 font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:bg-[#F3F4F6] font-medium cursor-pointer transition-colors"
                     >
-                      <Maximize2 className="w-3 h-3" />
+                      <Maximize2 className="w-3 h-3" aria-hidden="true" />
                       <span>Expand</span>
                     </button>
                   </div>
@@ -470,12 +445,12 @@ export function ProjectDetail({
 
             {/* Craft-Native Editorial Excerpt for Product Writing */}
             {project.writingExcerpt && (
-              <div className="rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] p-4 sm:p-6">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#15803D] mb-3">
+              <div className="rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] p-5 sm:p-6">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#15803D] mb-2.5">
                   <FileText className="w-4 h-4" aria-hidden="true" />
                   <span>Copy &amp; Writeup Excerpt</span>
                 </div>
-                <div className="bg-white rounded-xl p-4 sm:p-5 border border-[#E5E7EB] text-[15px] leading-relaxed text-[#111827] whitespace-pre-line">
+                <div className="text-[15px] leading-relaxed text-[#111827] whitespace-pre-line">
                   {project.writingExcerpt}
                 </div>
               </div>
@@ -539,24 +514,24 @@ export function ProjectDetail({
           </div>
 
           {/* Dedicated Progress Updates (Before & After) Section */}
-          <section className="bg-white rounded-2xl p-5 border border-[#E5E7EB]/80 shadow-[0_2px_14px_rgba(17,24,39,0.04)] space-y-4">
+          <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5E7EB] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-[#111827] tracking-tight">
-                  Progress Updates (Before &amp; After)
+                  Progress Updates
                 </h2>
                 <p className="text-xs text-[#6B7280] mt-0.5">
-                  Creators post updated iterations here to show how feedback improved their work.
+                  Before &amp; after iterations showing how feedback shaped the work.
                 </p>
               </div>
               {isCreator && !showUpdateForm && (
                 <button
                   type="button"
                   onClick={() => setShowUpdateForm(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111827] bg-white border border-[#D1D5DB] rounded-full hover:bg-[#F8F9FA] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Update</span>
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Post Update</span>
                 </button>
               )}
             </div>
@@ -714,10 +689,10 @@ export function ProjectDetail({
           </section>
         </div>
 
-        {/* RIGHT SIDE: Pinned Question, Progressive Feedback Form & Sticky-Note Critique */}
+        {/* RIGHT SIDE: Pinned Question, Progressive Feedback Form & Critique Thread */}
         <div className="lg:col-span-5 space-y-5">
           {/* Top: Creator's Question Pinned Prominently */}
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5E7EB] shadow-[0_2px_14px_rgba(17,24,39,0.04)]">
+          <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB]">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] mb-1.5">
               <MessageCircleQuestion className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Feedback question</span>
@@ -730,7 +705,7 @@ export function ProjectDetail({
           {/* Middle: Reviewer Structured Feedback Form OR Creator Reply Form */}
           <form
             onSubmit={handleFeedbackSubmit}
-            className="bg-white rounded-2xl p-5 border border-[#E5E7EB]/80 shadow-[0_2px_14px_rgba(17,24,39,0.04)] space-y-3.5"
+            className="bg-white rounded-2xl p-5 border border-[#E5E7EB] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <label
@@ -740,7 +715,7 @@ export function ProjectDetail({
                 {isCreator ? 'Add a Comment or Reply' : 'Leave Structured Feedback'}
               </label>
               <span className="text-xs text-[#6B7280]">
-                {isCreator ? 'Project author' : project.craft}
+                {isCreator ? 'Author' : project.craft}
               </span>
             </div>
 
@@ -779,9 +754,10 @@ export function ProjectDetail({
                 <button
                   type="button"
                   onClick={() => setShowNextStep(true)}
-                  className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer transition-colors"
                 >
-                  [+ Add one suggested next step]
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Add suggested next step</span>
                 </button>
               ) : (
                 <div className="space-y-1.5">
@@ -841,10 +817,17 @@ export function ProjectDetail({
 
           {/* Bottom: Existing Feedback & Comments */}
           <section className="space-y-3.5">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-sm font-semibold text-[#111827] tabular-nums">
-                Feedback &amp; Comments ({projectFeedback.filter((f) => !f.hidden).length})
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-sm font-semibold text-[#111827] tabular-nums">
+                  Feedback &amp; Comments ({projectFeedback.filter((f) => !f.hidden).length})
+                </h2>
+                {isCreator && unmarkedCount > 0 && (
+                  <span className="text-xs font-medium text-[#4F46E5] tabular-nums">
+                    · {unmarkedCount} to mark
+                  </span>
+                )}
+              </div>
               {isCreator && hiddenCount > 0 && (
                 <button
                   type="button"
@@ -858,7 +841,7 @@ export function ProjectDetail({
                   )}
                   <span>
                     {showHidden
-                      ? 'Hide hidden comments'
+                      ? 'Hide hidden'
                       : `Show ${hiddenCount} hidden`}
                   </span>
                 </button>
@@ -866,14 +849,14 @@ export function ProjectDetail({
             </div>
 
             {visibleFeedback.length === 0 ? (
-              <div className="bg-white rounded-2xl p-6 text-center border border-[#E5E7EB]/80">
+              <div className="bg-white rounded-2xl p-6 text-center border border-[#E5E7EB]">
                 <p className="text-sm font-medium text-[#111827]">
                   No reviews yet
                 </p>
                 <p className="text-xs text-[#6B7280] mt-1">
                   {isCreator
-                    ? 'Once reviewers answer your question, Was Helpful and Improved My Work buttons will appear under each review.'
-                    : 'Be the first to answer the creator’s question above.'}
+                    ? 'Helpful reviews can be marked right here once reviewers respond.'
+                    : 'Be the first to answer the question above.'}
                 </p>
               </div>
             ) : (
@@ -915,7 +898,7 @@ export function ProjectDetail({
                     onMouseLeave={() => {
                       if (pinNumber) setActiveFeedbackId(null);
                     }}
-                    className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all space-y-3 shadow-[0_2px_10px_rgba(17,24,39,0.03)] ${
+                    className={`bg-white rounded-2xl p-4 sm:p-5 border transition-colors space-y-3 ${
                       fb.hidden
                         ? 'opacity-65 border-[#E5E7EB]'
                         : isHighlighted
@@ -976,7 +959,7 @@ export function ProjectDetail({
                         </div>
                         <div className="text-xs text-[#6B7280] mt-0.5 tabular-nums">
                           {formatShortDate(fb.createdAt)}
-                          {fb.hidden && ' · Hidden by creator'}
+                          {fb.hidden && ' · Hidden'}
                         </div>
                       </div>
 
@@ -1004,22 +987,22 @@ export function ProjectDetail({
 
                     {/* Suggested Next Step (only for reviewer feedback) */}
                     {!isAuthorComment && fb.nextStep && (
-                      <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#111827] leading-relaxed">
+                      <div className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-[#111827] leading-relaxed">
                         <span className="font-semibold">
-                          Suggested next step:{' '}
+                          Next step:{' '}
                         </span>
-                        <span className="text-[#6B7280]">{fb.nextStep}</span>
+                        <span className="text-[#4B5563]">{fb.nextStep}</span>
                       </div>
                     )}
 
                     {/* Creator's Mark Action Buttons (PRD Spec: Outline Was Helpful + Solid Emerald Improved My Work) */}
                     {canCreatorMark && (
-                      <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center gap-2.5">
+                      <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           disabled={markingId === fb.id}
                           onClick={() => handleMark(fb.id, 'helpful')}
-                          className="px-4 py-2 text-xs font-semibold rounded-full bg-white text-[#374151] border border-[#D1D5DB] hover:bg-[#F9FAFB] transition-colors cursor-pointer whitespace-nowrap"
+                          className="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-white text-[#374151] border border-[#D1D5DB] hover:bg-[#F9FAFB] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           Was Helpful (+1 pt)
                         </button>
@@ -1027,39 +1010,15 @@ export function ProjectDetail({
                           type="button"
                           disabled={markingId === fb.id}
                           onClick={() => handleMark(fb.id, 'improved')}
-                          className="px-4 py-2 text-xs font-semibold rounded-full bg-[#10B981] text-white hover:bg-[#059669] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                          className="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#10B981] text-white hover:bg-[#059669] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           Improved My Work (+2 pts)
                         </button>
                       </div>
                     )}
 
-                    {/* Creator Undo Mark Action */}
-                    {canCreatorUndoMark && (
-                      <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#6B7280]">
-                          You marked this review. Changed your mind?
-                        </span>
-                        <button
-                          type="button"
-                          disabled={markingId === fb.id}
-                          onClick={() => handleMark(fb.id, null)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-full bg-white text-[#6B7280] border border-[#E5E7EB] hover:text-[#111827] hover:border-[#D1D5DB] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-                        >
-                          <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                          <span>Undo Mark</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {!isCreator && !isAuthorComment && fb.mark === null && (
-                      <p className="text-[11px] text-[#6B7280] pt-1">
-                        Only {author?.name || 'the creator'} can mark this review as Was Helpful or Improved My Work.
-                      </p>
-                    )}
-
-                    {/* Moderation Controls */}
-                    <div className="pt-1 flex items-center justify-between text-xs text-[#6B7280]">
+                    {/* Compact Footer Controls */}
+                    <div className="pt-1 flex items-center justify-between gap-3 text-xs text-[#6B7280]">
                       <div className="flex items-center gap-3">
                         {isCreator && (
                           <button
@@ -1101,6 +1060,18 @@ export function ProjectDetail({
                           </button>
                         )}
                       </div>
+
+                      {canCreatorUndoMark && (
+                        <button
+                          type="button"
+                          disabled={markingId === fb.id}
+                          onClick={() => handleMark(fb.id, null)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#6B7280] hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                          <span>Undo mark</span>
+                        </button>
+                      )}
                     </div>
 
                     {/* Inline Report Picker */}

@@ -717,9 +717,10 @@ export function PostProjectModal({
             <button
               type="button"
               onClick={() => setShowOptionalImage(true)}
-              className="text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
             >
-              [+ Add an optional screenshot or cover image]
+              <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add optional screenshot or cover image</span>
             </button>
           ) : (
             <div className="space-y-2">

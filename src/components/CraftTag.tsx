@@ -46,20 +46,14 @@ export function CraftTag({
   const theme = CRAFT_THEME[craft];
   const pad =
     size === 'md'
-      ? 'pl-1.5 pr-3 py-1 text-[13px] gap-2'
-      : 'pl-1 pr-2.5 py-0.5 text-xs gap-1.5';
-  const iconWrap = size === 'md' ? 'w-6 h-6' : 'w-5 h-5';
+      ? 'px-3 py-1 text-[13px] gap-1.5'
+      : 'px-2.5 py-0.5 text-xs gap-1.5';
 
   return (
     <span
       className={`inline-flex items-center rounded-full font-semibold whitespace-nowrap shrink-0 ${theme.bg} ${theme.text} ${pad}`}
     >
-      <span
-        className={`inline-flex items-center justify-center rounded-full ${theme.iconBg} ${iconWrap}`}
-        aria-hidden="true"
-      >
-        <CraftIcon craft={craft} className="w-3 h-3" />
-      </span>
+      <CraftIcon craft={craft} className={size === 'md' ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
       <span>{craft}</span>
     </span>
   );

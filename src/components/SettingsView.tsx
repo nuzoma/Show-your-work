@@ -119,7 +119,7 @@ export function SettingsView({
       {/* Edit Public Profile */}
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs space-y-5"
+        className="bg-white rounded-2xl p-6 border border-[#E5E7EB] space-y-5"
       >
         <div className="flex items-center gap-4">
           <span
@@ -238,7 +238,7 @@ export function SettingsView({
 
         {error && <p className="text-sm text-[#EF4444]">{error}</p>}
 
-        <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5E7EB]">
           {savedNotice ? (
             <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#10B981]">
               <Check className="w-4 h-4" />
@@ -260,7 +260,7 @@ export function SettingsView({
       </form>
 
       {/* Hidden Comments Moderation Manager */}
-      <section className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs space-y-4">
+      <section className="bg-white rounded-2xl p-6 border border-[#E5E7EB] space-y-4">
         <div>
           <h2 className="text-base font-semibold text-[#111827]">
             Hidden Comments on Your Projects
@@ -316,7 +316,7 @@ export function SettingsView({
       </section>
 
       {/* Account Session Actions */}
-      <section className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section className="bg-white rounded-2xl p-6 border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-[#111827]">
             Account Session
