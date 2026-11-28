@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Award,
   Check,
+  ChevronDown,
   Compass,
   Share2,
   Sparkles,
@@ -23,7 +24,7 @@ import {
   computeReviewerSummary,
   formatShortDate,
 } from '../utils/reputation';
-import { CraftTag, LevelBadge } from './CraftTag';
+import { LevelBadge } from './CraftTag';
 import { ShareRecognitionModal } from './ShareRecognitionModal';
 
 interface ReviewerProfileProps {
@@ -36,6 +37,8 @@ interface ReviewerProfileProps {
   onOpenProject: (projectId: string) => void;
   onOpenSettings: () => void;
 }
+
+type AccordionSection = 'reviews' | 'comments' | 'projects' | 'upcoming';
 
 const BADGE_STYLE: Record<
   AchievementTone,
@@ -73,9 +76,8 @@ export function ReviewerProfile({
   onOpenProject,
   onOpenSettings,
 }: ReviewerProfileProps) {
-  const [activeTab, setActiveTab] = useState<'critique' | 'projects'>('critique');
+  const [openSection, setOpenSection] = useState<AccordionSection | null>(null);
   const [timelineFilter, setTimelineFilter] = useState<'all' | 'improved'>('all');
-  const [showUpcoming, setShowUpcoming] = useState(false);
   const [shareTarget, setShareTarget] = useState<{
     open: boolean;
     achievement?: ReviewerAchievement | null;
@@ -136,13 +138,28 @@ export function ReviewerProfile({
       );
   }, [feedback, user.id, timelineFilter]);
 
+  const userComments = useMemo(() => {
+    return feedback
+      .filter(
+        (f) => f.reviewerId === user.id && !f.hidden && f.mark === null
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+  }, [feedback, user.id]);
+
   const userProjects = useMemo(
     () => projects.filter((p) => p.authorId === user.id),
     [projects, user.id]
   );
 
+  const toggleSection = (section: AccordionSection) => {
+    setOpenSection((prev) => (prev === section ? null : section));
+  };
+
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+    <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -164,12 +181,12 @@ export function ReviewerProfile({
         )}
       </div>
 
-      {/* Clean Unified Identity & Stats Card */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
-          <div className="flex items-start gap-4 min-w-0">
+      {/* Compact Identity & Impact Summary Card */}
+      <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5E7EB]">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
             <span
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-lg sm:text-xl font-bold shrink-0"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-base sm:text-lg font-bold shrink-0"
               style={{
                 backgroundColor: user.avatarBg,
                 color: user.avatarText,
@@ -178,8 +195,8 @@ export function ReviewerProfile({
               {user.avatarInitials}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight break-words">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight break-words">
                   {user.name}
                 </h1>
                 <LevelBadge
@@ -187,10 +204,10 @@ export function ReviewerProfile({
                   craft={summary.topCraft.craft}
                 />
               </div>
-              <p className="text-sm text-[#6B7280] mt-0.5 break-words">
+              <p className="text-xs sm:text-sm text-[#6B7280] mt-0.5 break-words">
                 {user.role} · {user.primaryCraft}
               </p>
-              <p className="mt-3 text-sm sm:text-[15px] text-[#374151] leading-relaxed max-w-2xl break-words">
+              <p className="mt-2 text-sm text-[#374151] leading-relaxed max-w-2xl break-words">
                 {user.bio}
               </p>
             </div>
@@ -199,44 +216,43 @@ export function ReviewerProfile({
           <button
             type="button"
             onClick={() => setShareTarget({ open: true, achievement: null })}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-[#4F46E5] bg-[#EEF2FF]/75 border border-[#C7D2FE] rounded-full hover:bg-[#EEF2FF] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-[#4F46E5] bg-[#EEF2FF]/75 border border-[#C7D2FE] rounded-full hover:bg-[#EEF2FF] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start"
           >
             <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Share Profile</span>
           </button>
         </div>
 
-        {/* Clean 4-Metric Row + Quiet Unboxed Craft Breakdown */}
-        <div className="mt-6 pt-6 border-t border-[#E5E7EB] space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-5">
+        <div className="mt-5 pt-5 border-t border-[#E5E7EB] space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
               <div className="text-xs font-medium text-[#6B7280]">Total Points</div>
-              <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold text-[#111827] font-mono tabular-nums">
                 {summary.totalPoints}
               </div>
             </div>
             <div>
               <div className="text-xs font-medium text-[#6B7280]">Marked Helpful</div>
-              <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold text-[#111827] font-mono tabular-nums">
                 {summary.totalMarkedCount}
               </div>
             </div>
             <div>
               <div className="text-xs font-medium text-[#6B7280]">Improved Work</div>
-              <div className="mt-1 text-2xl font-bold text-[#10B981] font-mono tabular-nums">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold text-[#10B981] font-mono tabular-nums">
                 {summary.improvedCount}
               </div>
             </div>
             <div>
               <div className="text-xs font-medium text-[#6B7280]">People Helped</div>
-              <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
+              <div className="mt-0.5 text-xl sm:text-2xl font-bold text-[#111827] font-mono tabular-nums">
                 {summary.uniqueCreatorsHelped}
               </div>
             </div>
           </div>
 
           {activeCrafts.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B7280] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#6B7280] tabular-nums">
               <span className="font-medium text-[#111827]">Points by craft:</span>
               {activeCrafts.map((rep, idx) => (
                 <React.Fragment key={rep.craft}>
@@ -254,277 +270,368 @@ export function ReviewerProfile({
         </div>
       </section>
 
-      {/* Clean, Minimal, Shareable Achievements & Badges */}
-      <section className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E5E7EB] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#111827] tracking-tight">
-              Achievements &amp; Badges
-            </h2>
-            <p className="text-xs sm:text-sm text-[#6B7280]">
-              Share any earned badge to showcase your verified impact as a reviewer.
-            </p>
-          </div>
-          {upcomingBadges.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowUpcoming((v) => !v)}
-              className="text-xs font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
-            >
-              {showUpcoming
-                ? 'Hide upcoming'
-                : `Upcoming (${upcomingBadges.length})`}
-            </button>
-          )}
+      {/* Earned Badges in a Compact Vertical Grid */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2 px-1">
+          <h2 className="text-sm sm:text-base font-bold text-[#111827] tracking-tight">
+            Achievements &amp; Badges
+          </h2>
+          <span className="text-xs text-[#6B7280] tabular-nums">
+            {earnedBadges.length} earned
+          </span>
         </div>
 
         {earnedBadges.length === 0 ? (
-          <div className="rounded-xl bg-[#F8F9FA] px-4 py-5 text-sm text-[#6B7280]">
+          <div className="bg-white rounded-2xl border border-[#E5E7EB] px-5 py-4 text-sm text-[#6B7280]">
             No badges earned yet. Leave thoughtful critique on projects—creators unlock badges for you when they mark your reviews helpful.
           </div>
         ) : (
-          <div className="divide-y divide-[#E5E7EB]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {earnedBadges.map((ach) => {
               const style = BADGE_STYLE[ach.tone];
               return (
-                <div
+                <article
                   key={ach.id}
-                  className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  className="bg-white rounded-2xl p-4 border border-[#E5E7EB] flex flex-col justify-between gap-3"
                 >
-                  <div className="space-y-1 min-w-0">
+                  <div className="space-y-2">
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${style.pillBg} ${style.pillText}`}
                     >
                       <BadgeIcon id={ach.id} className="w-3.5 h-3.5" />
                       <span>{ach.badgeLabel || ach.title}</span>
                     </span>
-                    <p className="text-sm text-[#111827] leading-snug">
+                    <p className="text-xs sm:text-[13px] text-[#374151] leading-relaxed">
                       {ach.description}
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShareTarget({ open: true, achievement: ach })
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#4F46E5] bg-white border border-[#E5E7EB] hover:border-[#4F46E5] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center"
-                  >
-                    <Share2 className="w-3 h-3" aria-hidden="true" />
-                    <span>Share</span>
-                  </button>
-                </div>
+                  <div className="pt-2 border-t border-[#F3F4F6] flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShareTarget({ open: true, achievement: ach })
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] cursor-pointer whitespace-nowrap"
+                    >
+                      <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Share badge</span>
+                    </button>
+                  </div>
+                </article>
               );
             })}
           </div>
         )}
-
-        {showUpcoming && upcomingBadges.length > 0 && (
-          <div className="pt-4 border-t border-[#E5E7EB] space-y-2.5">
-            <div className="text-xs font-medium text-[#6B7280]">
-              Next milestones
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {upcomingBadges.map((ach) => (
-                <div
-                  key={ach.id}
-                  className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[#374151]">
-                      {ach.title}
-                    </div>
-                    <div className="text-[#6B7280] truncate">
-                      {ach.description}
-                    </div>
-                  </div>
-                  {ach.progressLabel && (
-                    <span className="font-mono text-[11px] text-[#6B7280] shrink-0 tabular-nums">
-                      {ach.progressLabel}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* Clean Tabbed History: Verified Critique | Posted Projects */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] self-start max-w-full overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab('critique')}
-              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                activeTab === 'critique'
-                  ? 'bg-[#4F46E5] text-white'
-                  : 'text-[#6B7280] hover:text-[#111827]'
+      {/* Clean Accordion for Reviews, Comments, Projects & Upcoming Milestones */}
+      <section className="bg-white rounded-2xl border border-[#E5E7EB] divide-y divide-[#E5E7EB] overflow-hidden">
+        {/* 1. Verified Reviews */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={openSection === 'reviews'}
+            onClick={() => toggleSection('reviews')}
+            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#F8F9FA]/70 transition-colors cursor-pointer min-h-[52px]"
+          >
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-sm font-semibold text-[#111827]">
+                Verified Reviews
+              </span>
+              <span className="text-xs text-[#6B7280] tabular-nums">
+                {summary.totalMarkedCount} marked
+                {summary.improvedCount > 0 && ` · ${summary.improvedCount} improved work`}
+              </span>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform duration-200 ${
+                openSection === 'reviews' ? 'rotate-180' : ''
               }`}
-            >
-              Verified Critique ({summary.totalMarkedCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('projects')}
-              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                activeTab === 'projects'
-                  ? 'bg-[#4F46E5] text-white'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Posted Projects ({userProjects.length})
-            </button>
-          </div>
+              aria-hidden="true"
+            />
+          </button>
 
-          {activeTab === 'critique' && (
-            <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] self-start max-w-full overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setTimelineFilter('all')}
-                className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  timelineFilter === 'all'
-                    ? 'bg-[#F3F4F6] text-[#111827] font-semibold'
-                    : 'text-[#6B7280] hover:text-[#111827]'
-                }`}
-              >
-                All ({summary.totalMarkedCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimelineFilter('improved')}
-                className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  timelineFilter === 'improved'
-                    ? 'bg-[#DCFCE7] text-[#15803D] font-semibold'
-                    : 'text-[#6B7280] hover:text-[#111827]'
-                }`}
-              >
-                Improved Work ({summary.improvedCount})
-              </button>
+          {openSection === 'reviews' && (
+            <div className="px-5 pb-5 pt-2 border-t border-[#F3F4F6] space-y-3">
+              <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] rounded-lg w-fit">
+                <button
+                  type="button"
+                  onClick={() => setTimelineFilter('all')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    timelineFilter === 'all'
+                      ? 'bg-white text-[#111827] shadow-xs font-semibold'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
+                >
+                  All ({summary.totalMarkedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimelineFilter('improved')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    timelineFilter === 'improved'
+                      ? 'bg-[#DCFCE7] text-[#15803D] font-semibold'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
+                >
+                  Improved Work ({summary.improvedCount})
+                </button>
+              </div>
+
+              {markedReviews.length === 0 ? (
+                <p className="py-4 text-sm text-[#6B7280]">
+                  No marked feedback in this filter yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#F3F4F6]">
+                  {markedReviews.map((item) => {
+                    const project = projectMap.get(item.projectId);
+                    if (!project) return null;
+                    const isImproved = item.mark === 'improved';
+
+                    return (
+                      <div key={item.id} className="py-3.5 first:pt-1 last:pb-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280] tabular-nums">
+                          <span>
+                            <strong
+                              className={
+                                isImproved
+                                  ? 'font-semibold text-[#15803D]'
+                                  : 'font-semibold text-[#111827]'
+                              }
+                            >
+                              {isImproved ? 'Improved My Work · +2 pts' : 'Was Helpful · +1 pt'}
+                            </strong>
+                            {' · '}
+                            {item.craft}
+                          </span>
+                          <span>{formatShortDate(item.markedAt || item.createdAt)}</span>
+                        </div>
+
+                        <p className="text-sm text-[#111827] leading-relaxed break-words">
+                          “{item.body}”
+                        </p>
+
+                        {item.nextStep && (
+                          <p className="text-xs text-[#6B7280] break-words">
+                            <span className="font-medium text-[#111827]">Next step: </span>
+                            {item.nextStep}
+                          </p>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenProject(project.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
+                        >
+                          <span>{project.title}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {activeTab === 'critique' ? (
-          markedReviews.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 text-center border border-[#E5E7EB]">
-              <p className="text-sm font-medium text-[#111827]">
-                No marked feedback in this filter yet
-              </p>
-              <p className="text-xs text-[#6B7280] mt-1">
-                Leave actionable critique on projects—creators award points when it helps them improve.
-              </p>
+        {/* 2. Comments & Replies */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={openSection === 'comments'}
+            onClick={() => toggleSection('comments')}
+            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#F8F9FA]/70 transition-colors cursor-pointer min-h-[52px]"
+          >
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-sm font-semibold text-[#111827]">
+                Comments &amp; Replies
+              </span>
+              <span className="text-xs text-[#6B7280] tabular-nums">
+                {userComments.length} {userComments.length === 1 ? 'comment' : 'comments'}
+              </span>
             </div>
-          ) : (
-            <div className="space-y-3.5">
-              {markedReviews.map((item) => {
-                const project = projectMap.get(item.projectId);
-                if (!project) return null;
-                const isImproved = item.mark === 'improved';
+            <ChevronDown
+              className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform duration-200 ${
+                openSection === 'comments' ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
 
-                return (
-                  <article
-                    key={item.id}
-                    className={`bg-white rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                      isImproved
-                        ? 'border-[#10B981]/45'
-                        : 'border-[#E5E7EB]'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center flex-wrap gap-2">
-                        {isImproved ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#10B981] text-white">
-                            <Sparkles className="w-3 h-3" aria-hidden="true" />
-                            <span>Improved My Work · +2 pts</span>
+          {openSection === 'comments' && (
+            <div className="px-5 pb-5 pt-2 border-t border-[#F3F4F6]">
+              {userComments.length === 0 ? (
+                <p className="py-3 text-sm text-[#6B7280]">
+                  No general comments or replies posted yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#F3F4F6]">
+                  {userComments.map((item) => {
+                    const project = projectMap.get(item.projectId);
+                    if (!project) return null;
+                    const isOwnProjectComment = project.authorId === user.id;
+
+                    return (
+                      <div key={item.id} className="py-3.5 first:pt-1 last:pb-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280] tabular-nums">
+                          <span>
+                            {isOwnProjectComment ? 'Creator reply' : 'Comment'} · {item.craft}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white text-[#374151] border border-[#D1D5DB]">
-                            <Check className="w-3 h-3" aria-hidden="true" />
-                            <span>Was Helpful · +1 pt</span>
-                          </span>
-                        )}
-                        <CraftTag craft={item.craft} />
+                          <span>{formatShortDate(item.createdAt)}</span>
+                        </div>
+                        <p className="text-sm text-[#111827] leading-relaxed break-words">
+                          “{item.body}”
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => onOpenProject(project.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
+                        >
+                          <span>{project.title}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
                       </div>
-
-                      <span className="text-xs text-[#6B7280] tabular-nums">
-                        {formatShortDate(item.markedAt || item.createdAt)}
-                      </span>
-                    </div>
-
-                    <p className="text-sm text-[#111827] leading-relaxed break-words">
-                      “{item.body}”
-                    </p>
-
-                    {item.nextStep && (
-                      <p className="text-xs text-[#6B7280] bg-[#F8F9FA] rounded-lg px-3 py-2 break-words">
-                        <span className="font-semibold text-[#111827]">
-                          Next step:{' '}
-                        </span>
-                        {item.nextStep}
-                      </p>
-                    )}
-
-                    <div className="pt-1 flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => onOpenProject(project.id)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
-                      >
-                        <span>{project.title}</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )
-        ) : userProjects.length === 0 ? (
-          <div className="bg-white rounded-2xl p-8 text-center border border-[#E5E7EB]">
-            <p className="text-sm font-medium text-[#111827]">
-              No posted projects yet
-            </p>
-            <p className="text-xs text-[#6B7280] mt-1">
-              Projects shared for critique appear here.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {userProjects.map((proj) => (
-              <button
-                key={proj.id}
-                type="button"
-                onClick={() => onOpenProject(proj.id)}
-                className="min-w-0 text-left bg-white rounded-2xl p-3 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer"
-              >
-                <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#F8F9FA] border border-[#E5E7EB] mb-3">
-                  {proj.imageUrl ? (
-                    <img
-                      src={proj.imageUrl}
-                      alt={proj.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : proj.craft === 'Frontend Dev' ? (
-                    <div className="w-full h-full bg-[#111827] text-slate-200 p-3 font-mono text-[11px] leading-relaxed overflow-hidden">
-                      {proj.codeSnippet || proj.description}
+          )}
+        </div>
+
+        {/* 3. Posted Projects */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={openSection === 'projects'}
+            onClick={() => toggleSection('projects')}
+            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#F8F9FA]/70 transition-colors cursor-pointer min-h-[52px]"
+          >
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-sm font-semibold text-[#111827]">
+                Posted Projects
+              </span>
+              <span className="text-xs text-[#6B7280] tabular-nums">
+                {userProjects.length} {userProjects.length === 1 ? 'project' : 'projects'}
+              </span>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform duration-200 ${
+                openSection === 'projects' ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {openSection === 'projects' && (
+            <div className="px-5 pb-5 pt-2 border-t border-[#F3F4F6]">
+              {userProjects.length === 0 ? (
+                <p className="py-3 text-sm text-[#6B7280]">
+                  No posted projects yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#F3F4F6]">
+                  {userProjects.map((proj) => (
+                    <button
+                      key={proj.id}
+                      type="button"
+                      onClick={() => onOpenProject(proj.id)}
+                      className="w-full py-3 first:pt-1 last:pb-0 flex items-center justify-between gap-4 text-left group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#F8F9FA] shrink-0 border border-[#E5E7EB]">
+                          {proj.imageUrl ? (
+                            <img
+                              src={proj.imageUrl}
+                              alt={proj.title}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : proj.craft === 'Frontend Dev' ? (
+                            <div className="w-full h-full bg-[#111827] text-slate-200 p-1 font-mono text-[8px] leading-tight overflow-hidden">
+                              {proj.codeSnippet || proj.description}
+                            </div>
+                          ) : (
+                            <div className="w-full h-full bg-[#DCFCE7]/60 text-[#111827] p-1 text-[8px] leading-tight overflow-hidden">
+                              {proj.writingExcerpt || proj.description}
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-[#111827] group-hover:text-[#4F46E5] truncate">
+                            {proj.title}
+                          </div>
+                          <div className="text-xs text-[#6B7280] tabular-nums">
+                            {proj.craft} · {formatShortDate(proj.createdAt)}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowUpRight
+                        className="w-4 h-4 text-[#9CA3AF] group-hover:text-[#4F46E5] shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 4. Upcoming Milestones */}
+        {upcomingBadges.length > 0 && (
+          <div>
+            <button
+              type="button"
+              aria-expanded={openSection === 'upcoming'}
+              onClick={() => toggleSection('upcoming')}
+              className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#F8F9FA]/70 transition-colors cursor-pointer min-h-[52px]"
+            >
+              <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="text-sm font-semibold text-[#111827]">
+                  Upcoming Milestones
+                </span>
+                <span className="text-xs text-[#6B7280] tabular-nums">
+                  {upcomingBadges.length} left to unlock
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform duration-200 ${
+                  openSection === 'upcoming' ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {openSection === 'upcoming' && (
+              <div className="px-5 pb-5 pt-2 border-t border-[#F3F4F6]">
+                <div className="divide-y divide-[#F3F4F6]">
+                  {upcomingBadges.map((ach) => (
+                    <div
+                      key={ach.id}
+                      className="py-3 first:pt-1 last:pb-0 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#111827]">
+                          {ach.title}
+                        </div>
+                        <div className="text-[#6B7280]">
+                          {ach.description}
+                        </div>
+                      </div>
+                      {ach.progressLabel && (
+                        <span className="font-mono text-[11px] text-[#6B7280] shrink-0 tabular-nums">
+                          {ach.progressLabel}
+                        </span>
+                      )}
                     </div>
-                  ) : (
-                    <div className="w-full h-full bg-[#DCFCE7]/50 text-[#111827] p-3 text-xs leading-relaxed overflow-hidden">
-                      {proj.writingExcerpt || proj.description}
-                    </div>
-                  )}
+                  ))}
                 </div>
-                <div className="font-semibold text-sm text-[#111827] truncate">
-                  {proj.title}
-                </div>
-                <div className="text-xs text-[#6B7280] mt-1">
-                  {proj.craft} · {formatShortDate(proj.createdAt)}
-                </div>
-              </button>
-            ))}
+              </div>
+            )}
           </div>
         )}
       </section>
