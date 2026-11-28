@@ -1,13 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Share2, Sparkles } from 'lucide-react';
 import {
   CRAFTS,
   Feedback,
   Project,
   User,
 } from '../types';
-import { computeReviewerSummary, formatShortDate } from '../utils/reputation';
+import {
+  computeReviewerSummary,
+  formatShortDate,
+  getRecognitionStatement,
+} from '../utils/reputation';
 import { CraftTag, FoundingTag, LevelBadge } from './CraftTag';
+import { ShareRecognitionModal } from './ShareRecognitionModal';
 
 interface ReviewerProfileProps {
   user: User;
@@ -30,11 +35,22 @@ export function ReviewerProfile({
   onOpenSettings,
 }: ReviewerProfileProps) {
   const [timelineFilter, setTimelineFilter] = useState<'all' | 'improved'>('all');
+  const [showShareModal, setShowShareModal] = useState(false);
   const isOwnProfile = currentUserId === user.id;
 
   const summary = useMemo(
     () => computeReviewerSummary(user.id, user.primaryCraft, projects, feedback),
     [user, projects, feedback]
+  );
+
+  const recognition = useMemo(
+    () =>
+      getRecognitionStatement(
+        user.name,
+        summary,
+        isOwnProfile ? 'you' : 'third-person'
+      ),
+    [user.name, summary, isOwnProfile]
   );
 
   const projectMap = useMemo(
@@ -65,7 +81,7 @@ export function ReviewerProfile({
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -75,15 +91,26 @@ export function ReviewerProfile({
           <span>Back</span>
         </button>
 
-        {isOwnProfile && (
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={onOpenSettings}
-            className="px-4 py-2 text-xs sm:text-sm font-semibold text-[#111827] bg-white border border-[#E5E7EB] rounded-full hover:bg-[#F8F9FA] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => setShowShareModal(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-[#4F46E5] bg-[#EEF2FF]/75 border border-[#C7D2FE] rounded-full hover:bg-[#EEF2FF] transition-colors cursor-pointer whitespace-nowrap"
           >
-            Edit Profile &amp; Settings
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Share Recognition</span>
           </button>
-        )}
+
+          {isOwnProfile && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="px-4 py-2 text-xs sm:text-sm font-semibold text-[#111827] bg-white border border-[#E5E7EB] rounded-full hover:bg-[#F8F9FA] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Edit Profile &amp; Settings
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Top Credential Card */}
@@ -122,8 +149,15 @@ export function ReviewerProfile({
           </div>
         </div>
 
+        {/* Recognition Impact Statement */}
+        <div className="mt-6 pt-5 border-t border-[#E5E7EB]">
+          <p className="text-base sm:text-lg font-semibold text-[#111827] leading-snug">
+            {recognition.headline}
+          </p>
+        </div>
+
         {/* Middle: 4-Column Verifiable Stats Strip */}
-        <div className="mt-8 pt-6 border-t border-[#E5E7EB] grid grid-cols-2 sm:grid-cols-4 gap-5">
+        <div className="mt-5 pt-5 border-t border-[#E5E7EB] grid grid-cols-2 sm:grid-cols-4 gap-5">
           <div>
             <div className="text-xs font-medium text-[#6B7280]">
               Total Points
@@ -374,6 +408,14 @@ export function ReviewerProfile({
           </div>
         </section>
       )}
+      {showShareModal && (
+        <ShareRecognitionModal
+          user={user}
+          summary={summary}
+          isOwnProfile={isOwnProfile}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
     </main>
   );
 }
@@ -464,9 +506,9 @@ export function ReviewersDirectory({
               </span>
               <span>
                 <strong className="text-[#111827] font-semibold">
-                  {summary.totalMarkedCount}
+                  {summary.uniqueCreatorsHelped}
                 </strong>{' '}
-                marked reviews
+                {summary.uniqueCreatorsHelped === 1 ? 'person helped' : 'people helped'}
               </span>
               <span className="text-[#4F46E5] font-semibold">View →</span>
             </div>

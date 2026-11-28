@@ -138,3 +138,54 @@ export function formatShortDate(iso: string): string {
     day: 'numeric',
   });
 }
+
+export function getRecognitionStatement(
+  reviewerName: string,
+  summary: ReviewerSummary,
+  perspective: 'you' | 'third-person'
+): {
+  tierTitle: string;
+  headline: string;
+  subline: string;
+} {
+  const level = summary.topCraft.level;
+  const craft = summary.topCraft.craft;
+  const tierTitle =
+    level === 'New' ? 'Community Reviewer' : `${level} Reviewer · ${craft}`;
+
+  const creators = summary.uniqueCreatorsHelped;
+  const creatorWord = creators === 1 ? 'person' : 'people';
+  const subject = perspective === 'you' ? 'you' : reviewerName;
+
+  if (summary.improvedCount > 0 && creators > 0) {
+    return {
+      tierTitle,
+      headline: `${creators} ${creatorWord} got their work to portfolio-ready standard because of ${subject}.`,
+      subline: `${summary.totalMarkedCount} ${
+        summary.totalMarkedCount === 1 ? 'review' : 'reviews'
+      } marked helpful · ${summary.improvedCount} improved work`,
+    };
+  }
+
+  if (summary.totalMarkedCount > 0 && creators > 0) {
+    const possessive =
+      perspective === 'you' ? 'your' : `${reviewerName.split(' ')[0]}’s`;
+    return {
+      tierTitle,
+      headline: `${creators} ${creatorWord} found ${possessive} reviews helpful.`,
+      subline: `${summary.totalMarkedCount} ${
+        summary.totalMarkedCount === 1 ? 'review' : 'reviews'
+      } marked helpful in ${craft}`,
+    };
+  }
+
+  return {
+    tierTitle,
+    headline:
+      perspective === 'you'
+        ? 'Leave structured feedback to earn verified reviewer recognition.'
+        : `${reviewerName} is building verified critique reputation in ${craft}.`,
+    subline: 'Reputation is earned strictly when creators mark reviews helpful.',
+  };
+}
+
