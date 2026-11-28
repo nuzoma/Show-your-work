@@ -48,6 +48,7 @@ export interface Project {
   writingExcerpt?: string;
   description: string;
   pinnedQuestion: string;
+  taggedReviewerIds?: string[];
   createdAt: string;
   updates: ProjectUpdate[];
 }
@@ -71,11 +72,33 @@ export interface Feedback {
   body: string;
   nextStep?: string;
   pin?: FeedbackPin;
+  mentionedUserIds?: string[];
   mark: FeedbackMark | null;
   markedAt?: string;
   hidden: boolean;
   reports: FeedbackReport[];
   createdAt: string;
+}
+
+export type NotificationType = 'tagged' | 'mention';
+
+export interface Notification {
+  id: string;
+  recipientId: string;
+  actorId: string;
+  type: NotificationType;
+  projectId: string;
+  feedbackId?: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface ReviewerSuggestion {
+  userId: string;
+  reason: string;
+  level: ReputationLevel;
+  points: number;
 }
 
 export interface CraftReputation {

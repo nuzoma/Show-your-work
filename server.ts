@@ -1,13 +1,38 @@
+import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 import {
   createDemoProjectsForUser,
   createSeedData,
   StoreData,
 } from './server/seed';
-import { CRAFTS, Craft, Feedback, FeedbackMark, Project, User } from './src/types';
+import {
+  CRAFTS,
+  Craft,
+  Feedback,
+  FeedbackMark,
+  Notification,
+  Project,
+  ReviewerSuggestion,
+  User,
+} from './src/types';
+import { computeReviewerSummary } from './src/utils/reputation';
+
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
 
 const PORT = 3000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -27,6 +52,9 @@ function ensureStore(): StoreData {
     const parsed = JSON.parse(raw) as StoreData;
     if (!parsed.users || !parsed.projects || !parsed.feedback) {
       throw new Error('Malformed store');
+    }
+    if (!Array.isArray(parsed.notifications)) {
+      parsed.notifications = [];
     }
     return parsed;
   } catch {
@@ -73,10 +101,14 @@ async function startServer() {
     const sortedFeedback = [...store.feedback].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
+    const sortedNotifications = [...(store.notifications || [])].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
     res.json({
       users: store.users,
       projects: sortedProjects,
       feedback: sortedFeedback,
+      notifications: sortedNotifications,
     });
   });
 
@@ -185,6 +217,7 @@ async function startServer() {
       writingExcerpt,
       description,
       pinnedQuestion,
+      taggedReviewerIds,
     } = req.body as {
       authorId?: string;
       title?: string;
@@ -195,6 +228,7 @@ async function startServer() {
       writingExcerpt?: string;
       description?: string;
       pinnedQuestion?: string;
+      taggedReviewerIds?: string[];
     };
 
     const store = ensureStore();
@@ -214,6 +248,18 @@ async function startServer() {
       return;
     }
 
+    const userIdSet = new Set(store.users.map((u) => u.id));
+    const validTagged = Array.isArray(taggedReviewerIds)
+      ? Array.from(
+          new Set(
+            taggedReviewerIds.filter(
+              (uid) => typeof uid === 'string' && uid !== author.id && userIdSet.has(uid)
+            )
+          )
+        ).slice(0, 5)
+      : [];
+
+    const nowIso = new Date().toISOString();
     const newProject: Project = {
       id: `proj-${Date.now().toString(36)}`,
       authorId: author.id,
@@ -227,13 +273,110 @@ async function startServer() {
         : undefined,
       description: description.trim().slice(0, 1200),
       pinnedQuestion: pinnedQuestion.trim().slice(0, 280),
-      createdAt: new Date().toISOString(),
+      taggedReviewerIds: validTagged.length > 0 ? validTagged : undefined,
+      createdAt: nowIso,
       updates: [],
     };
 
     store.projects.unshift(newProject);
+
+    for (const recipientId of validTagged) {
+      const notif: Notification = {
+        id: `notif-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        recipientId,
+        actorId: author.id,
+        type: 'tagged',
+        projectId: newProject.id,
+        message: `${author.name} tagged you to review “${newProject.title}”.`,
+        read: false,
+        createdAt: nowIso,
+      };
+      store.notifications.unshift(notif);
+    }
+
     saveStore(store);
     res.status(201).json({ project: newProject });
+  });
+
+  app.patch('/api/projects/:id', (req, res) => {
+    const { id } = req.params;
+    const { actorId, description } = req.body as {
+      actorId?: string;
+      description?: string;
+    };
+
+    const store = ensureStore();
+    const project = store.projects.find((p) => p.id === id);
+    if (!project) {
+      res.status(404).json({ error: 'Project not found.' });
+      return;
+    }
+    if (project.authorId !== actorId) {
+      res.status(403).json({ error: 'Only the project creator can edit this description.' });
+      return;
+    }
+    if (!description || !description.trim()) {
+      res.status(400).json({ error: 'Description cannot be empty.' });
+      return;
+    }
+
+    project.description = description.trim().slice(0, 1200);
+    saveStore(store);
+    res.json({ project });
+  });
+
+  app.post('/api/projects/:id/tag-reviewers', (req, res) => {
+    const { id } = req.params;
+    const { actorId, reviewerIds } = req.body as {
+      actorId?: string;
+      reviewerIds?: string[];
+    };
+
+    const store = ensureStore();
+    const project = store.projects.find((p) => p.id === id);
+    if (!project) {
+      res.status(404).json({ error: 'Project not found.' });
+      return;
+    }
+    const actor = store.users.find((u) => u.id === actorId);
+    if (!actor || project.authorId !== actor.id) {
+      res.status(403).json({ error: 'Only the project creator can tag reviewers.' });
+      return;
+    }
+
+    const userIdSet = new Set(store.users.map((u) => u.id));
+    const nextTagged = Array.isArray(reviewerIds)
+      ? Array.from(
+          new Set(
+            reviewerIds.filter(
+              (uid) => typeof uid === 'string' && uid !== actor.id && userIdSet.has(uid)
+            )
+          )
+        ).slice(0, 5)
+      : [];
+
+    const prevSet = new Set(project.taggedReviewerIds || []);
+    const newlyAdded = nextTagged.filter((uid) => !prevSet.has(uid));
+
+    project.taggedReviewerIds = nextTagged.length > 0 ? nextTagged : undefined;
+
+    const nowIso = new Date().toISOString();
+    for (const recipientId of newlyAdded) {
+      const notif: Notification = {
+        id: `notif-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        recipientId,
+        actorId: actor.id,
+        type: 'tagged',
+        projectId: project.id,
+        message: `${actor.name} tagged you to review “${project.title}”.`,
+        read: false,
+        createdAt: nowIso,
+      };
+      store.notifications.unshift(notif);
+    }
+
+    saveStore(store);
+    res.json({ project });
   });
 
   app.post('/api/demo/seed-for-user', (req, res) => {
@@ -293,11 +436,12 @@ async function startServer() {
 
   app.post('/api/projects/:id/feedback', (req, res) => {
     const { id } = req.params;
-    const { reviewerId, body, nextStep, pin } = req.body as {
+    const { reviewerId, body, nextStep, pin, mentionedUserIds } = req.body as {
       reviewerId?: string;
       body?: string;
       nextStep?: string;
       pin?: { x?: number; y?: number };
+      mentionedUserIds?: string[];
     };
 
     const store = ensureStore();
@@ -339,6 +483,26 @@ async function startServer() {
           }
         : undefined;
 
+    // Extract @mentions both from explicit mentionedUserIds and @Name tokens in body
+    const bodyLower = cleanBody.toLowerCase();
+    const detectedMentions = new Set<string>();
+    const userMap = new Map(store.users.map((u) => [u.id, u]));
+    if (Array.isArray(mentionedUserIds)) {
+      for (const uid of mentionedUserIds) {
+        if (typeof uid === 'string' && uid !== reviewer.id && userMap.has(uid)) {
+          detectedMentions.add(uid);
+        }
+      }
+    }
+    for (const u of store.users) {
+      if (u.id === reviewer.id) continue;
+      if (bodyLower.includes(`@${u.name.toLowerCase()}`)) {
+        detectedMentions.add(u.id);
+      }
+    }
+    const finalMentions = Array.from(detectedMentions);
+    const nowIso = new Date().toISOString();
+
     const newFeedback: Feedback = {
       id: `fb-${Date.now().toString(36)}`,
       projectId: project.id,
@@ -347,13 +511,30 @@ async function startServer() {
       body: cleanBody.slice(0, 1500),
       nextStep: cleanNext ? cleanNext.slice(0, 500) : undefined,
       pin: validPin,
+      mentionedUserIds: finalMentions.length > 0 ? finalMentions : undefined,
       mark: null,
       hidden: false,
       reports: [],
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
 
     store.feedback.unshift(newFeedback);
+
+    for (const recipientId of finalMentions) {
+      const notif: Notification = {
+        id: `notif-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        recipientId,
+        actorId: reviewer.id,
+        type: 'mention',
+        projectId: project.id,
+        feedbackId: newFeedback.id,
+        message: `${reviewer.name} mentioned you on “${project.title}”.`,
+        read: false,
+        createdAt: nowIso,
+      };
+      store.notifications.unshift(notif);
+    }
+
     saveStore(store);
     res.status(201).json({ feedback: newFeedback });
   });
@@ -454,6 +635,237 @@ async function startServer() {
     }
 
     res.json({ feedback: fb });
+  });
+
+  app.patch('/api/notifications/:id/read', (req, res) => {
+    const { id } = req.params;
+    const { userId } = req.body as { userId?: string };
+    const store = ensureStore();
+    const notif = store.notifications.find((n) => n.id === id);
+    if (!notif) {
+      res.status(404).json({ error: 'Notification not found.' });
+      return;
+    }
+    if (!userId || notif.recipientId !== userId) {
+      res.status(403).json({ error: 'Not authorized to update this notification.' });
+      return;
+    }
+    notif.read = true;
+    saveStore(store);
+    res.json({ notification: notif });
+  });
+
+  app.post('/api/notifications/read-all', (req, res) => {
+    const { userId } = req.body as { userId?: string };
+    const store = ensureStore();
+    if (!userId || !store.users.some((u) => u.id === userId)) {
+      res.status(401).json({ error: 'Please sign in first.' });
+      return;
+    }
+    for (const notif of store.notifications) {
+      if (notif.recipientId === userId) {
+        notif.read = true;
+      }
+    }
+    saveStore(store);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/ai/improve-description', async (req, res) => {
+    const { title, craft, description, pinnedQuestion } = req.body as {
+      title?: string;
+      craft?: string;
+      description?: string;
+      pinnedQuestion?: string;
+    };
+
+    const cleanDesc = (description || '').trim();
+    if (cleanDesc.length < 8) {
+      res.status(400).json({
+        error: 'Write a short draft description first so AI has context to improve.',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: [
+          `Craft: ${craft || 'General'}`,
+          `Project Title: ${(title || 'Untitled').trim().slice(0, 120)}`,
+          `Feedback Question: ${(pinnedQuestion || 'None yet').trim().slice(0, 280)}`,
+          `Draft Description:\n${cleanDesc.slice(0, 1200)}`,
+        ].join('\n\n'),
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction:
+            'You are a concise, thoughtful editor helping a creator prepare their project context for peer critique. Rewrite the draft description in 2-4 crisp sentences so reviewers immediately understand the audience, goal, and constraints. Never invent metrics, results, or features not mentioned by the creator. Also return exactly 2 short 1-sentence improvement tips explaining what makes the context clearer.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              improvedDescription: {
+                type: Type.STRING,
+                description: 'A clearer, tighter version of the creator’s project description.',
+              },
+              tips: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: 'Two concise 1-sentence tips explaining what was improved.',
+              },
+            },
+            required: ['improvedDescription', 'tips'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        improvedDescription?: string;
+        tips?: string[];
+      };
+
+      if (!parsed.improvedDescription?.trim()) {
+        res.status(502).json({ error: 'Unable to generate description improvements right now.' });
+        return;
+      }
+
+      res.json({
+        improvedDescription: parsed.improvedDescription.trim().slice(0, 1200),
+        tips: Array.isArray(parsed.tips) ? parsed.tips.slice(0, 3) : [],
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI service error.';
+      res.status(502).json({ error: msg });
+    }
+  });
+
+  app.post('/api/ai/suggest-reviewers', async (req, res) => {
+    const { title, craft, description, pinnedQuestion, excludeUserId } = req.body as {
+      title?: string;
+      craft?: Craft;
+      description?: string;
+      pinnedQuestion?: string;
+      excludeUserId?: string;
+    };
+
+    const cleanDesc = (description || '').trim();
+    const cleanQuestion = (pinnedQuestion || '').trim();
+    if (!cleanDesc && !cleanQuestion) {
+      res.status(400).json({
+        error: 'Add a description or feedback question so AI can match the best reviewers.',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const store = ensureStore();
+    const targetCraft: Craft = CRAFTS.includes(craft as Craft) ? (craft as Craft) : 'UI/UX';
+    const candidates = store.users.filter((u) => u.id !== excludeUserId);
+    if (candidates.length === 0) {
+      res.json({ suggestions: [] });
+      return;
+    }
+
+    const candidateProfiles = candidates.map((u) => {
+      const summary = computeReviewerSummary(
+        u.id,
+        u.primaryCraft,
+        store.projects,
+        store.feedback
+      );
+      const craftRep = summary.byCraft[targetCraft];
+      return {
+        userId: u.id,
+        name: u.name,
+        role: u.role,
+        primaryCraft: u.primaryCraft,
+        bio: u.bio,
+        craftLevel: craftRep.level,
+        craftPoints: craftRep.points,
+        totalPoints: summary.totalPoints,
+        improvedWorkMarks: summary.improvedCount,
+        helpfulMarks: summary.helpfulCount,
+        isFoundingReviewer: summary.isFoundingReviewer,
+      };
+    });
+
+    const profileMap = new Map(candidateProfiles.map((c) => [c.userId, c]));
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: [
+          `Project Craft: ${targetCraft}`,
+          `Project Title: ${(title || 'Untitled Project').trim().slice(0, 120)}`,
+          `What the creator wants reviewed: ${cleanQuestion.slice(0, 280)}`,
+          `Project Description: ${cleanDesc.slice(0, 1200)}`,
+          `Available Reviewers JSON:\n${JSON.stringify(candidateProfiles, null, 2)}`,
+        ].join('\n\n'),
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction:
+            'Select up to 3 top reviewers from the provided Available Reviewers JSON who are best qualified to answer the creator’s feedback question based on their craft reputation points/level, bio, and role. Only return userId values that appear verbatim in the JSON. Keep each reason to 1 concise, helpful sentence referencing their actual craft strength or experience.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              suggestions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    userId: { type: Type.STRING },
+                    reason: { type: Type.STRING },
+                  },
+                  required: ['userId', 'reason'],
+                },
+              },
+            },
+            required: ['suggestions'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        suggestions?: { userId?: string; reason?: string }[];
+      };
+
+      const seen = new Set<string>();
+      const verified: ReviewerSuggestion[] = [];
+      for (const item of parsed.suggestions || []) {
+        if (!item.userId || seen.has(item.userId)) continue;
+        const prof = profileMap.get(item.userId);
+        if (!prof) continue;
+        seen.add(item.userId);
+        verified.push({
+          userId: prof.userId,
+          reason: (item.reason || `${prof.craftLevel} reviewer in ${targetCraft}.`).trim().slice(0, 180),
+          level: prof.craftLevel,
+          points: prof.craftPoints > 0 ? prof.craftPoints : prof.totalPoints,
+        });
+        if (verified.length >= 3) break;
+      }
+
+      res.json({ suggestions: verified });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI service error.';
+      res.status(502).json({ error: msg });
+    }
   });
 
   // Vite middleware in dev, static serving in prod

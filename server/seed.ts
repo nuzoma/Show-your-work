@@ -1,9 +1,10 @@
-import { Feedback, Project, User } from '../src/types';
+import { Feedback, Notification, Project, User } from '../src/types';
 
 export interface StoreData {
   users: User[];
   projects: Project[];
   feedback: Feedback[];
+  notifications: Notification[];
 }
 
 export function createSeedData(): StoreData {
@@ -77,6 +78,7 @@ export function createSeedData(): StoreData {
         'Refactored our multi-surface card elevation tokens so white content cards sit cleanly on #F8F9FA without heavy drop shadows or competing borders.',
       pinnedQuestion:
         'Do the card boundaries read cleanly at a glance, or should the active summary card use a slightly stronger border?',
+      taggedReviewerIds: ['user-maya', 'user-elena'],
       createdAt: '2026-11-27T21:30:00Z',
       updates: [],
     },
@@ -403,7 +405,30 @@ export function createSeedData(): StoreData {
     },
   ];
 
-  return { users, projects, feedback };
+  const notifications: Notification[] = [
+    {
+      id: 'notif-seed-1',
+      recipientId: 'user-maya',
+      actorId: 'user-julian',
+      type: 'tagged',
+      projectId: 'proj-julian-tokens',
+      message: 'Julian Vance tagged you to review “Design System Elevation & Surface Audit”.',
+      read: false,
+      createdAt: '2026-11-27T21:35:00Z',
+    },
+    {
+      id: 'notif-seed-2',
+      recipientId: 'user-elena',
+      actorId: 'user-julian',
+      type: 'tagged',
+      projectId: 'proj-julian-tokens',
+      message: 'Julian Vance tagged you to review “Design System Elevation & Surface Audit”.',
+      read: false,
+      createdAt: '2026-11-27T21:35:00Z',
+    },
+  ];
+
+  return { users, projects, feedback, notifications };
 }
 
 export function createDemoProjectsForUser(

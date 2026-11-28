@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Code2,
   FileText,
   ImagePlus,
   LogOut,
+  Sparkles,
   Upload,
+  UserPlus,
   X,
 } from 'lucide-react';
-import { CRAFTS, Craft, Project, User } from '../types';
-import { CraftTag } from './CraftTag';
+import { CRAFTS, Craft, Project, ReviewerSuggestion, User } from '../types';
+import { CraftTag, LevelBadge } from './CraftTag';
 
 interface AuthModalProps {
   users: User[];
@@ -399,6 +402,7 @@ const CRAFT_POST_PROMPTS: Record<
 
 interface PostProjectModalProps {
   currentUser: User;
+  users: User[];
   onCreateProject: (payload: {
     title: string;
     craft: Craft;
@@ -408,6 +412,7 @@ interface PostProjectModalProps {
     writingExcerpt?: string;
     description: string;
     pinnedQuestion: string;
+    taggedReviewerIds?: string[];
   }) => Promise<Project>;
   onCreated: (project: Project) => void;
   onClose: () => void;
@@ -415,6 +420,7 @@ interface PostProjectModalProps {
 
 export function PostProjectModal({
   currentUser,
+  users,
   onCreateProject,
   onCreated,
   onClose,
@@ -434,6 +440,21 @@ export function PostProjectModal({
   const [writingExcerpt, setWritingExcerpt] = useState('');
   const [description, setDescription] = useState('');
   const [pinnedQuestion, setPinnedQuestion] = useState('');
+  const [taggedReviewerIds, setTaggedReviewerIds] = useState<string[]>([]);
+
+  // AI description helper state
+  const [improvingDesc, setImprovingDesc] = useState(false);
+  const [descSuggestion, setDescSuggestion] = useState<{
+    improvedDescription: string;
+    tips: string[];
+  } | null>(null);
+  const [descAiError, setDescAiError] = useState('');
+
+  // AI reviewer suggestion state
+  const [suggestingReviewers, setSuggestingReviewers] = useState(false);
+  const [reviewerSuggestions, setReviewerSuggestions] = useState<ReviewerSuggestion[]>([]);
+  const [reviewerAiError, setReviewerAiError] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -443,6 +464,8 @@ export function PostProjectModal({
   const dynamicQuestionLabel = trimmedTitle
     ? `${craftPrompts.questionLabel} about “${trimmedTitle}”`
     : craftPrompts.questionLabel;
+  const peerUsers = users.filter((u) => u.id !== currentUser.id);
+  const userMap = new Map(users.map((u) => [u.id, u]));
 
   function handleCraftChange(nextCraft: Craft) {
     setCraft(nextCraft);
@@ -477,6 +500,84 @@ export function PostProjectModal({
     reader.readAsDataURL(file);
   }
 
+  function toggleTaggedReviewer(userId: string) {
+    setTaggedReviewerIds((prev) =>
+      prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : prev.length < 5
+        ? [...prev, userId]
+        : prev
+    );
+  }
+
+  async function handleImproveDescription() {
+    if (description.trim().length < 8) {
+      setDescAiError('Write a brief draft description first.');
+      return;
+    }
+    setImprovingDesc(true);
+    setDescAiError('');
+    try {
+      const res = await fetch('/api/ai/improve-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          craft,
+          description,
+          pinnedQuestion,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not generate suggestions.');
+      }
+      setDescSuggestion({
+        improvedDescription: data.improvedDescription,
+        tips: data.tips || [],
+      });
+    } catch (err) {
+      setDescAiError(
+        err instanceof Error ? err.message : 'Unable to reach AI assistant.'
+      );
+    } finally {
+      setImprovingDesc(false);
+    }
+  }
+
+  async function handleSuggestReviewers() {
+    if (!description.trim() && !pinnedQuestion.trim()) {
+      setReviewerAiError('Add a description or feedback question first.');
+      return;
+    }
+    setSuggestingReviewers(true);
+    setReviewerAiError('');
+    try {
+      const res = await fetch('/api/ai/suggest-reviewers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          craft,
+          description,
+          pinnedQuestion,
+          excludeUserId: currentUser.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not suggest reviewers.');
+      }
+      setReviewerSuggestions(data.suggestions || []);
+    } catch (err) {
+      setReviewerAiError(
+        err instanceof Error ? err.message : 'Unable to reach AI assistant.'
+      );
+    } finally {
+      setSuggestingReviewers(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !description.trim() || !pinnedQuestion.trim()) {
@@ -501,6 +602,8 @@ export function PostProjectModal({
             : undefined,
         description,
         pinnedQuestion,
+        taggedReviewerIds:
+          taggedReviewerIds.length > 0 ? taggedReviewerIds : undefined,
       });
       onCreated(created);
       onClose();
@@ -694,13 +797,24 @@ export function PostProjectModal({
             </div>
           )}
 
-          <div>
-            <label
-              htmlFor="proj-desc"
-              className="block text-sm font-medium text-[#111827] mb-1"
-            >
-              {craftPrompts.contextLabel}
-            </label>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="proj-desc"
+                className="block text-sm font-medium text-[#111827]"
+              >
+                {craftPrompts.contextLabel}
+              </label>
+              <button
+                type="button"
+                disabled={improvingDesc}
+                onClick={handleImproveDescription}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{improvingDesc ? 'Improving...' : 'Improve with AI'}</span>
+              </button>
+            </div>
             <textarea
               id="proj-desc"
               rows={3}
@@ -710,6 +824,175 @@ export function PostProjectModal({
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
               required
             />
+
+            {descAiError && (
+              <p className="text-xs text-[#EF4444]">{descAiError}</p>
+            )}
+
+            {descSuggestion && (
+              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5]">
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Suggested Improvement</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDescSuggestion(null)}
+                    className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <p className="text-xs sm:text-[13px] text-[#111827] leading-relaxed">
+                  {descSuggestion.improvedDescription}
+                </p>
+                {descSuggestion.tips.length > 0 && (
+                  <ul className="space-y-1 text-xs text-[#6B7280] list-disc pl-4">
+                    {descSuggestion.tips.map((tip, i) => (
+                      <li key={i}>{tip}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDescription(descSuggestion.improvedDescription);
+                      setDescSuggestion(null);
+                    }}
+                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+                  >
+                    Apply Suggestion
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Clean Tag & AI Suggest Reviewers Section */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium text-[#111827]">
+                Tag Reviewers (Optional)
+              </span>
+              <div className="flex items-center gap-3">
+                {peerUsers.length > 0 && (
+                  <select
+                    aria-label="Tag a reviewer manually"
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) toggleTaggedReviewer(e.target.value);
+                    }}
+                    className="text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  >
+                    <option value="">+ Tag someone</option>
+                    {peerUsers
+                      .filter((u) => !taggedReviewerIds.includes(u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.primaryCraft})
+                        </option>
+                      ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  disabled={suggestingReviewers}
+                  onClick={handleSuggestReviewers}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {suggestingReviewers ? 'Matching...' : 'Suggest top reviewers'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {taggedReviewerIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {taggedReviewerIds.map((uid) => {
+                  const u = userMap.get(uid);
+                  if (!u) return null;
+                  return (
+                    <button
+                      key={uid}
+                      type="button"
+                      onClick={() => toggleTaggedReviewer(uid)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF2FF] text-[#4338CA] text-xs font-medium hover:bg-[#E0E7FF] cursor-pointer"
+                    >
+                      <span>@{u.name}</span>
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {reviewerAiError && (
+              <p className="text-xs text-[#EF4444]">{reviewerAiError}</p>
+            )}
+
+            {reviewerSuggestions.length > 0 && (
+              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
+                {reviewerSuggestions.map((sug) => {
+                  const u = userMap.get(sug.userId);
+                  if (!u) return null;
+                  const isTagged = taggedReviewerIds.includes(u.id);
+                  return (
+                    <div
+                      key={u.id}
+                      className="p-3 flex items-start justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                          style={{
+                            backgroundColor: u.avatarBg,
+                            color: u.avatarText,
+                          }}
+                        >
+                          {u.avatarInitials}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            <span className="text-xs font-semibold text-[#111827]">
+                              {u.name}
+                            </span>
+                            <LevelBadge level={sug.level} />
+                          </div>
+                          <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                            {sug.reason}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleTaggedReviewer(u.id)}
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
+                          isTagged
+                            ? 'bg-[#10B981] text-white'
+                            : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
+                        }`}
+                      >
+                        {isTagged ? (
+                          <>
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            <span>Tagged</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="w-3 h-3" aria-hidden="true" />
+                            <span>Tag</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Visual Upload / Optional Image Section */}

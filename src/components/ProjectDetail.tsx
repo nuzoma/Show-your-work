@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  AtSign,
   Check,
   Code2,
   ExternalLink,
@@ -15,6 +16,7 @@ import {
   RotateCcw,
   Sparkles,
   Upload,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -23,6 +25,7 @@ import {
   FeedbackMark,
   FeedbackPin,
   Project,
+  ReviewerSuggestion,
   User,
 } from '../types';
 import { computeReviewerSummary, formatShortDate } from '../utils/reputation';
@@ -39,7 +42,12 @@ interface ProjectDetailProps {
   onOpenAuthModal: () => void;
   onSubmitFeedback: (
     projectId: string,
-    payload: { body: string; nextStep?: string; pin?: FeedbackPin }
+    payload: {
+      body: string;
+      nextStep?: string;
+      pin?: FeedbackPin;
+      mentionedUserIds?: string[];
+    }
   ) => Promise<void>;
   onMarkFeedback: (
     feedbackId: string,
@@ -51,6 +59,71 @@ interface ProjectDetailProps {
     projectId: string,
     payload: { imageUrl: string; note: string; linkedFeedbackId?: string }
   ) => Promise<void>;
+  onUpdateDescription: (projectId: string, description: string) => Promise<void>;
+  onTagReviewers: (projectId: string, reviewerIds: string[]) => Promise<void>;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderTextWithMentions(
+  text: string,
+  users: User[],
+  onOpenProfile: (userId: string) => void
+): React.ReactNode {
+  if (!text || users.length === 0) return text;
+  const sortedUsers = [...users]
+    .filter((u) => u.name.trim().length > 0)
+    .sort((a, b) => b.name.length - a.name.length);
+  if (sortedUsers.length === 0) return text;
+
+  const userByLowerName = new Map(
+    sortedUsers.map((u) => [u.name.toLowerCase(), u])
+  );
+  const pattern = sortedUsers.map((u) => escapeRegExp(u.name)).join('|');
+  const regex = new RegExp(`(@(?:${pattern}))(?=$|[\\s.,!?;:)])`, 'gi');
+
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index;
+    const prevChar = start > 0 ? text[start - 1] : '';
+    if (prevChar && !/[\s(\["']/.test(prevChar)) {
+      continue;
+    }
+
+    if (start > lastIndex) {
+      nodes.push(text.slice(lastIndex, start));
+    }
+
+    const rawMention = match[1];
+    const matchedUser = userByLowerName.get(rawMention.slice(1).toLowerCase());
+    if (matchedUser) {
+      nodes.push(
+        <button
+          key={`${matchedUser.id}-${start}`}
+          type="button"
+          onClick={() => onOpenProfile(matchedUser.id)}
+          className="text-[#4F46E5] font-medium hover:underline cursor-pointer"
+        >
+          @{matchedUser.name}
+        </button>
+      );
+    } else {
+      nodes.push(rawMention);
+    }
+
+    lastIndex = start + rawMention.length;
+  }
+
+  if (lastIndex === 0) return text;
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
 }
 
 export function ProjectDetail({
@@ -67,8 +140,18 @@ export function ProjectDetail({
   onToggleHide,
   onReportFeedback,
   onPostUpdate,
+  onUpdateDescription,
+  onTagReviewers,
 }: ProjectDetailProps) {
   const [body, setBody] = useState('');
+  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
+  const [mentionMatch, setMentionMatch] = useState<{
+    query: string;
+    start: number;
+    end: number;
+  } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+
   const [showNextStep, setShowNextStep] = useState(false);
   const [nextStep, setNextStep] = useState('');
   const [draftPin, setDraftPin] = useState<FeedbackPin | null>(null);
@@ -90,6 +173,21 @@ export function ProjectDetail({
   const [updateNote, setUpdateNote] = useState('');
   const [linkedFeedbackId, setLinkedFeedbackId] = useState('');
   const [postingUpdate, setPostingUpdate] = useState(false);
+
+  // AI Description Improvement state
+  const [improvingDesc, setImprovingDesc] = useState(false);
+  const [descSuggestion, setDescSuggestion] = useState<{
+    improvedDescription: string;
+    tips: string[];
+  } | null>(null);
+  const [descAiError, setDescAiError] = useState('');
+  const [savingDesc, setSavingDesc] = useState(false);
+
+  // AI Reviewer Suggestion & Tagging state
+  const [suggestingReviewers, setSuggestingReviewers] = useState(false);
+  const [reviewerSuggestions, setReviewerSuggestions] = useState<ReviewerSuggestion[]>([]);
+  const [reviewerAiError, setReviewerAiError] = useState('');
+  const [savingTags, setSavingTags] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const commentRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -181,6 +279,161 @@ export function ProjectDetail({
     }
   }
 
+  const mentionCandidates = useMemo(() => {
+    if (!mentionMatch) return [];
+    const q = mentionMatch.query.toLowerCase();
+    return users
+      .filter((u) => u.id !== currentUser?.id)
+      .filter(
+        (u) =>
+          !q ||
+          u.name.toLowerCase().includes(q) ||
+          u.primaryCraft.toLowerCase().includes(q)
+      )
+      .slice(0, 5);
+  }, [mentionMatch, users, currentUser]);
+
+  function detectMentionAtCursor(nextValue: string, cursorPos: number | null) {
+    if (cursorPos === null) {
+      setMentionMatch(null);
+      return;
+    }
+    const beforeCursor = nextValue.slice(0, cursorPos);
+    const match = beforeCursor.match(/(?:^|\s)@([^\s@]{0,28})$/);
+    if (!match) {
+      setMentionMatch(null);
+      return;
+    }
+    const query = match[1] || '';
+    const start = cursorPos - query.length - 1;
+    setMentionMatch({ query, start, end: cursorPos });
+    setMentionIndex(0);
+  }
+
+  function insertMentionUser(user: User) {
+    if (!mentionMatch) return;
+    const before = body.slice(0, mentionMatch.start);
+    const after = body.slice(mentionMatch.end);
+    const token = `@${user.name} `;
+    const nextBody = `${before}${token}${after.replace(/^\s+/, '')}`;
+    setBody(nextBody);
+    setMentionedUserIds((prev) =>
+      prev.includes(user.id) ? prev : [...prev, user.id]
+    );
+    setMentionMatch(null);
+    const nextCursor = before.length + token.length;
+    setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    }, 10);
+  }
+
+  function handleReplyToUser(targetUser: User) {
+    if (!currentUser) {
+      onOpenAuthModal();
+      return;
+    }
+    const token = `@${targetUser.name}`;
+    setBody((prev) => {
+      if (prev.toLowerCase().includes(token.toLowerCase())) return prev;
+      return prev.trim() ? `${prev.trimEnd()} ${token} ` : `${token} `;
+    });
+    setMentionedUserIds((prev) =>
+      prev.includes(targetUser.id) ? prev : [...prev, targetUser.id]
+    );
+    setTimeout(() => {
+      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      textareaRef.current?.focus();
+    }, 30);
+  }
+
+  async function handleImproveDescription() {
+    setImprovingDesc(true);
+    setDescAiError('');
+    try {
+      const res = await fetch('/api/ai/improve-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: project.title,
+          craft: project.craft,
+          description: project.description,
+          pinnedQuestion: project.pinnedQuestion,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not generate suggestions.');
+      }
+      setDescSuggestion({
+        improvedDescription: data.improvedDescription,
+        tips: data.tips || [],
+      });
+    } catch (err) {
+      setDescAiError(
+        err instanceof Error ? err.message : 'Unable to reach AI assistant.'
+      );
+    } finally {
+      setImprovingDesc(false);
+    }
+  }
+
+  async function handleApplyDescriptionSuggestion() {
+    if (!descSuggestion) return;
+    setSavingDesc(true);
+    try {
+      await onUpdateDescription(project.id, descSuggestion.improvedDescription);
+      setDescSuggestion(null);
+    } finally {
+      setSavingDesc(false);
+    }
+  }
+
+  async function handleSuggestReviewers() {
+    setSuggestingReviewers(true);
+    setReviewerAiError('');
+    try {
+      const res = await fetch('/api/ai/suggest-reviewers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: project.title,
+          craft: project.craft,
+          description: project.description,
+          pinnedQuestion: project.pinnedQuestion,
+          excludeUserId: project.authorId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not suggest reviewers.');
+      }
+      setReviewerSuggestions(data.suggestions || []);
+    } catch (err) {
+      setReviewerAiError(
+        err instanceof Error ? err.message : 'Unable to reach AI assistant.'
+      );
+    } finally {
+      setSuggestingReviewers(false);
+    }
+  }
+
+  async function handleToggleProjectTag(targetUserId: string) {
+    if (!isCreator) return;
+    const currentTagged = project.taggedReviewerIds || [];
+    const nextTagged = currentTagged.includes(targetUserId)
+      ? currentTagged.filter((id) => id !== targetUserId)
+      : [...currentTagged, targetUserId].slice(0, 5);
+    setSavingTags(true);
+    try {
+      await onTagReviewers(project.id, nextTagged);
+    } finally {
+      setSavingTags(false);
+    }
+  }
+
   async function handleFeedbackSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!currentUser) {
@@ -205,8 +458,12 @@ export function ProjectDetail({
             ? nextStep.trim()
             : undefined,
         pin: !isCreator ? draftPin || undefined : undefined,
+        mentionedUserIds:
+          mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
       });
       setBody('');
+      setMentionedUserIds([]);
+      setMentionMatch(null);
       setNextStep('');
       setShowNextStep(false);
       setDraftPin(null);
@@ -507,9 +764,223 @@ export function ProjectDetail({
                 )}
               </div>
 
-              <p className="mt-5 text-[15px] text-[#111827]/90 leading-relaxed whitespace-pre-line">
-                {project.description}
-              </p>
+              <div className="mt-5 space-y-3">
+                <p className="text-[15px] text-[#111827]/90 leading-relaxed whitespace-pre-line">
+                  {project.description}
+                </p>
+
+                {isCreator && (
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button
+                      type="button"
+                      disabled={improvingDesc}
+                      onClick={handleImproveDescription}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {improvingDesc ? 'Improving description...' : 'Improve description with AI'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {descAiError && (
+                  <p className="text-xs text-[#EF4444]">{descAiError}</p>
+                )}
+
+                {descSuggestion && (
+                  <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5]">
+                        <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Suggested Description</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDescSuggestion(null)}
+                        className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <p className="text-sm text-[#111827] leading-relaxed">
+                      {descSuggestion.improvedDescription}
+                    </p>
+                    {descSuggestion.tips.length > 0 && (
+                      <ul className="space-y-1 text-xs text-[#6B7280] list-disc pl-4">
+                        {descSuggestion.tips.map((tip, i) => (
+                          <li key={i}>{tip}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={savingDesc}
+                        onClick={handleApplyDescriptionSuggestion}
+                        className="px-4 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+                      >
+                        {savingDesc ? 'Applying...' : 'Apply Suggestion'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Tagged Reviewers + AI Reviewer Suggestions */}
+              {((project.taggedReviewerIds && project.taggedReviewerIds.length > 0) ||
+                isCreator) && (
+                <div className="mt-5 pt-4 border-t border-[#E5E7EB] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]">
+                      <span className="font-medium text-[#111827]">
+                        Tagged reviewers:
+                      </span>
+                      {project.taggedReviewerIds && project.taggedReviewerIds.length > 0 ? (
+                        project.taggedReviewerIds.map((uid) => {
+                          const u = userMap.get(uid);
+                          if (!u) return null;
+                          return (
+                            <span
+                              key={uid}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#4338CA] font-medium"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onOpenProfile(u.id)}
+                                className="hover:underline cursor-pointer"
+                              >
+                                @{u.name}
+                              </button>
+                              {isCreator && (
+                                <button
+                                  type="button"
+                                  disabled={savingTags}
+                                  onClick={() => handleToggleProjectTag(u.id)}
+                                  aria-label={`Remove ${u.name}`}
+                                  className="hover:text-[#111827] cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              )}
+                            </span>
+                          );
+                        })
+                      ) : (
+                        <span>None yet</span>
+                      )}
+                    </div>
+
+                    {isCreator && (
+                      <div className="flex items-center gap-2.5">
+                        <select
+                          aria-label="Tag a reviewer"
+                          value=""
+                          disabled={savingTags}
+                          onChange={(e) => {
+                            if (e.target.value) handleToggleProjectTag(e.target.value);
+                          }}
+                          className="text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                        >
+                          <option value="">+ Tag reviewer</option>
+                          {users
+                            .filter(
+                              (u) =>
+                                u.id !== project.authorId &&
+                                !(project.taggedReviewerIds || []).includes(u.id)
+                            )
+                            .map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.name} ({u.primaryCraft})
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={suggestingReviewers}
+                          onClick={handleSuggestReviewers}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {suggestingReviewers ? 'Matching...' : 'Suggest reviewers'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {reviewerAiError && (
+                    <p className="text-xs text-[#EF4444]">{reviewerAiError}</p>
+                  )}
+
+                  {isCreator && reviewerSuggestions.length > 0 && (
+                    <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
+                      {reviewerSuggestions.map((sug) => {
+                        const u = userMap.get(sug.userId);
+                        if (!u) return null;
+                        const isTagged = (project.taggedReviewerIds || []).includes(u.id);
+                        return (
+                          <div
+                            key={u.id}
+                            className="p-3 flex items-start justify-between gap-3"
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                                style={{
+                                  backgroundColor: u.avatarBg,
+                                  color: u.avatarText,
+                                }}
+                              >
+                                {u.avatarInitials}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center flex-wrap gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenProfile(u.id)}
+                                    className="text-xs font-semibold text-[#111827] hover:underline cursor-pointer"
+                                  >
+                                    {u.name}
+                                  </button>
+                                  <LevelBadge level={sug.level} />
+                                </div>
+                                <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                                  {sug.reason}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={savingTags}
+                              onClick={() => handleToggleProjectTag(u.id)}
+                              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                                isTagged
+                                  ? 'bg-[#10B981] text-white'
+                                  : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
+                              }`}
+                            >
+                              {isTagged ? (
+                                <>
+                                  <Check className="w-3 h-3" aria-hidden="true" />
+                                  <span>Tagged</span>
+                                </>
+                              ) : (
+                                <>
+                                  <UserPlus className="w-3 h-3" aria-hidden="true" />
+                                  <span>Tag</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -735,19 +1206,92 @@ export function ProjectDetail({
               </div>
             )}
 
-            <textarea
-              ref={textareaRef}
-              id="feedback-body"
-              rows={isCreator ? 3 : 4}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder={
-                isCreator
-                  ? 'Reply to a reviewer, clarify a constraint, or add extra context...'
-                  : 'What works? What would you change?'
-              }
-              className="w-full px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
-            />
+            <div className="relative">
+              <textarea
+                ref={textareaRef}
+                id="feedback-body"
+                rows={isCreator ? 3 : 4}
+                value={body}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setBody(next);
+                  detectMentionAtCursor(next, e.target.selectionStart);
+                }}
+                onClick={(e) =>
+                  detectMentionAtCursor(
+                    e.currentTarget.value,
+                    e.currentTarget.selectionStart
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (!mentionMatch || mentionCandidates.length === 0) return;
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i + 1) % mentionCandidates.length);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setMentionIndex(
+                      (i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length
+                    );
+                  } else if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    insertMentionUser(mentionCandidates[mentionIndex]);
+                  } else if (e.key === 'Escape') {
+                    setMentionMatch(null);
+                  }
+                }}
+                placeholder={
+                  isCreator
+                    ? 'Reply to a reviewer (type @ to mention), or add context...'
+                    : 'What works? What would you change? (Type @ to mention someone)'
+                }
+                className="w-full px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+              />
+
+              {mentionMatch && mentionCandidates.length > 0 && (
+                <div
+                  role="listbox"
+                  aria-label="Mention a user"
+                  className="absolute left-0 right-0 mt-1 bg-white rounded-xl border border-[#E5E7EB] shadow-lg overflow-hidden z-30 divide-y divide-[#E5E7EB]"
+                >
+                  {mentionCandidates.map((candidate, idx) => (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      role="option"
+                      aria-selected={idx === mentionIndex}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        insertMentionUser(candidate);
+                      }}
+                      className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                        idx === mentionIndex
+                          ? 'bg-[#EEF2FF] text-[#111827]'
+                          : 'bg-white hover:bg-[#F8F9FA] text-[#111827]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
+                          style={{
+                            backgroundColor: candidate.avatarBg,
+                            color: candidate.avatarText,
+                          }}
+                        >
+                          {candidate.avatarInitials}
+                        </span>
+                        <span className="font-semibold truncate">
+                          {candidate.name}
+                        </span>
+                      </span>
+                      <span className="text-[#6B7280] shrink-0">
+                        {candidate.primaryCraft}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {!isCreator && (
               !showNextStep ? (
@@ -978,10 +1522,10 @@ export function ProjectDetail({
                       )}
                     </div>
 
-                    {/* Critique / Comment Body */}
+                    {/* Critique / Comment Body with Safe Highlighted @Mentions */}
                     {fb.body && (
                       <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line">
-                        {fb.body}
+                        {renderTextWithMentions(fb.body, users, onOpenProfile)}
                       </p>
                     )}
 
@@ -1020,6 +1564,17 @@ export function ProjectDetail({
                     {/* Compact Footer Controls */}
                     <div className="pt-1 flex items-center justify-between gap-3 text-xs text-[#6B7280]">
                       <div className="flex items-center gap-3">
+                        {reviewer && reviewer.id !== currentUser?.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleReplyToUser(reviewer)}
+                            className="inline-flex items-center gap-1 hover:text-[#4F46E5] font-medium cursor-pointer"
+                          >
+                            <AtSign className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Reply</span>
+                          </button>
+                        )}
+
                         {isCreator && (
                           <button
                             type="button"

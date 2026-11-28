@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Menu, Plus, X } from 'lucide-react';
-import { User } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Menu, Plus, X } from 'lucide-react';
+import { Notification, User } from '../types';
+import { formatShortDate } from '../utils/reputation';
 
 export type AppView =
   | { name: 'feed' }
@@ -11,22 +12,56 @@ export type AppView =
 
 interface NavbarProps {
   currentUser: User | null;
+  users: User[];
+  notifications: Notification[];
   view: AppView;
   onNavigate: (view: AppView) => void;
   onOpenPostModal: () => void;
   onOpenAuthModal: (initialTab?: 'switch' | 'create') => void;
   onOpenHowItWorks: () => void;
+  onMarkNotificationRead: (notificationId: string) => void;
+  onMarkAllNotificationsRead: () => void;
 }
 
 export function Navbar({
   currentUser,
+  users,
+  notifications,
   view,
   onNavigate,
   onOpenPostModal,
   onOpenAuthModal,
   onOpenHowItWorks,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setNotifOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [notifOpen]);
 
   const isFeed = view.name === 'feed';
   const isReviewers = view.name === 'reviewers';
@@ -140,17 +175,128 @@ export function Navbar({
           </button>
         </nav>
 
-        {/* Zone 3: Log In / Sign Up (or Post a Project when signed in) + mobile menu toggle */}
+        {/* Zone 3: Notifications + Primary CTA (or Log In / Sign Up) + mobile toggle */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {currentUser ? (
-            <button
-              type="button"
-              onClick={() => handleMobileNav(onOpenPostModal)}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
-            >
-              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-              <span>Post a Project</span>
-            </button>
+            <>
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-label={
+                    unreadCount > 0
+                      ? `Notifications (${unreadCount} unread)`
+                      : 'Notifications'
+                  }
+                  aria-expanded={notifOpen}
+                  className="relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E5E7EB] bg-white text-[#374151] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#4F46E5] text-white text-[10px] font-bold font-mono tabular-nums inline-flex items-center justify-center">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Notifications"
+                    className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-[#E5E7EB] shadow-lg overflow-hidden z-40"
+                  >
+                    <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#111827]">
+                        Notifications
+                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={onMarkAllNotificationsRead}
+                          className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center">
+                        <p className="text-sm font-medium text-[#111827]">
+                          All caught up
+                        </p>
+                        <p className="text-xs text-[#6B7280] mt-1">
+                          You’ll see alerts here when creators tag you or reviewers @mention you.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="max-h-80 overflow-y-auto divide-y divide-[#E5E7EB]">
+                        {notifications.map((notif) => {
+                          const actor = userMap.get(notif.actorId);
+                          return (
+                            <button
+                              key={notif.id}
+                              type="button"
+                              onClick={() => {
+                                if (!notif.read) {
+                                  onMarkNotificationRead(notif.id);
+                                }
+                                setNotifOpen(false);
+                                onNavigate({
+                                  name: 'project',
+                                  projectId: notif.projectId,
+                                });
+                              }}
+                              className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                                notif.read
+                                  ? 'bg-white hover:bg-[#F8F9FA]'
+                                  : 'bg-[#EEF2FF]/45 hover:bg-[#EEF2FF]/70'
+                              }`}
+                            >
+                              {actor ? (
+                                <span
+                                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                                  style={{
+                                    backgroundColor: actor.avatarBg,
+                                    color: actor.avatarText,
+                                  }}
+                                >
+                                  {actor.avatarInitials}
+                                </span>
+                              ) : (
+                                <span className="w-8 h-8 rounded-full bg-[#F3F4F6] shrink-0 mt-0.5" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs sm:text-[13px] text-[#111827] leading-snug">
+                                  {notif.message}
+                                </p>
+                                <div className="mt-1 flex items-center gap-2 text-[11px] text-[#6B7280] tabular-nums">
+                                  <span>{formatShortDate(notif.createdAt)}</span>
+                                  {!notif.read && (
+                                    <span className="font-semibold text-[#4F46E5]">
+                                      · Unread
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleMobileNav(onOpenPostModal)}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
+              >
+                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+                <span>Post a Project</span>
+              </button>
+            </>
           ) : (
             <>
               <button

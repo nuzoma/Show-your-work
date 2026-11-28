@@ -6,7 +6,7 @@ import { ProjectDetail } from './components/ProjectDetail';
 import { ProjectFeed } from './components/ProjectFeed';
 import { ReviewerProfile, ReviewersDirectory } from './components/ReviewerProfile';
 import { SettingsView } from './components/SettingsView';
-import { Craft, Feedback, FeedbackMark, Project, User } from './types';
+import { Craft, Feedback, FeedbackMark, Notification, Project, User } from './types';
 
 const STORAGE_USER_KEY = 'syw_current_user_id';
 
@@ -46,6 +46,7 @@ export default function App() {
   const [users, setUsers] = useState<User[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -94,10 +95,12 @@ export default function App() {
         users: User[];
         projects: Project[];
         feedback: Feedback[];
+        notifications?: Notification[];
       };
       setUsers(data.users);
       setProjects(data.projects);
       setFeedback(data.feedback);
+      setNotifications(data.notifications || []);
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load platform data.');
@@ -163,6 +166,7 @@ export default function App() {
     writingExcerpt?: string;
     description: string;
     pinnedQuestion: string;
+    taggedReviewerIds?: string[];
   }): Promise<Project> {
     if (!currentUser) throw new Error('Please sign in first.');
     const res = await fetch('/api/projects', {
@@ -177,9 +181,40 @@ export default function App() {
     return data.project as Project;
   }
 
+  async function handleUpdateDescription(projectId: string, description: string) {
+    if (!currentUser) throw new Error('Please sign in first.');
+    const res = await fetch(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actorId: currentUser.id, description }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not update description.');
+    await loadState();
+    showSuccessToast('Description updated');
+  }
+
+  async function handleTagReviewers(projectId: string, reviewerIds: string[]) {
+    if (!currentUser) throw new Error('Please sign in first.');
+    const res = await fetch(`/api/projects/${projectId}/tag-reviewers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actorId: currentUser.id, reviewerIds }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not tag reviewers.');
+    await loadState();
+    showSuccessToast('Tagged reviewers notified');
+  }
+
   async function handleSubmitFeedback(
     projectId: string,
-    payload: { body: string; nextStep?: string; pin?: { x: number; y: number } }
+    payload: {
+      body: string;
+      nextStep?: string;
+      pin?: { x: number; y: number };
+      mentionedUserIds?: string[];
+    }
   ) {
     if (!currentUser) throw new Error('Please sign in first.');
     const res = await fetch(`/api/projects/${projectId}/feedback`, {
@@ -306,6 +341,38 @@ export default function App() {
     }
   }
 
+  async function handleMarkNotificationRead(notificationId: string) {
+    if (!currentUser) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
+    );
+    await fetch(`/api/notifications/${notificationId}/read`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: currentUser.id }),
+    });
+  }
+
+  async function handleMarkAllNotificationsRead() {
+    if (!currentUser) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.recipientId === currentUser.id ? { ...n, read: true } : n))
+    );
+    await fetch('/api/notifications/read-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: currentUser.id }),
+    });
+  }
+
+  const userNotifications = useMemo(
+    () =>
+      currentUser
+        ? notifications.filter((n) => n.recipientId === currentUser.id)
+        : [],
+    [notifications, currentUser]
+  );
+
   const activeProject = useMemo(
     () =>
       view.name === 'project'
@@ -326,6 +393,8 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-[#111827]">
       <Navbar
         currentUser={currentUser}
+        users={users}
+        notifications={userNotifications}
         view={view}
         onNavigate={navigate}
         onOpenPostModal={() =>
@@ -333,6 +402,8 @@ export default function App() {
         }
         onOpenAuthModal={openAuthModal}
         onOpenHowItWorks={() => setShowHowItWorks(true)}
+        onMarkNotificationRead={handleMarkNotificationRead}
+        onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
       />
 
       <div className="flex-1">
@@ -375,6 +446,8 @@ export default function App() {
             onToggleHide={handleToggleHide}
             onReportFeedback={handleReportFeedback}
             onPostUpdate={handlePostUpdate}
+            onUpdateDescription={handleUpdateDescription}
+            onTagReviewers={handleTagReviewers}
           />
         ) : view.name === 'profile' && activeProfileUser ? (
           <ReviewerProfile
@@ -496,6 +569,7 @@ export default function App() {
       {showPostModal && currentUser && (
         <PostProjectModal
           currentUser={currentUser}
+          users={users}
           onCreateProject={handleCreateProject}
           onCreated={(proj) => navigate({ name: 'project', projectId: proj.id })}
           onClose={() => setShowPostModal(false)}
