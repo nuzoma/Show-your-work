@@ -142,7 +142,9 @@ export type AchievementTone = 'sky' | 'emerald' | 'purple' | 'gold' | 'indigo';
 export interface ReviewerAchievement {
   id: AchievementId;
   title: string;
+  badgeLabel?: string;
   description: string;
+  shareHeadline?: string;
   tone: AchievementTone;
   unlocked: boolean;
   progressLabel?: string;

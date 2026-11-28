@@ -156,12 +156,13 @@ export function getRecognitionStatement(
 
   const creators = summary.uniqueCreatorsHelped;
   const creatorWord = creators === 1 ? 'person' : 'people';
-  const subject = perspective === 'you' ? 'you' : reviewerName;
+  const possessive =
+    perspective === 'you' ? 'your' : `${reviewerName.split(' ')[0]}’s`;
 
   if (summary.improvedCount > 0 && creators > 0) {
     return {
       tierTitle,
-      headline: `${creators} ${creatorWord} got their work to portfolio-ready standard because of ${subject}.`,
+      headline: `${creators} ${creatorWord} got their projects to a better place as a result of ${possessive} reviews.`,
       subline: `${summary.totalMarkedCount} ${
         summary.totalMarkedCount === 1 ? 'review' : 'reviews'
       } marked helpful · ${summary.improvedCount} improved work`,
@@ -169,8 +170,6 @@ export function getRecognitionStatement(
   }
 
   if (summary.totalMarkedCount > 0 && creators > 0) {
-    const possessive =
-      perspective === 'you' ? 'your' : `${reviewerName.split(' ')[0]}’s`;
     return {
       tierTitle,
       headline: `${creators} ${creatorWord} found ${possessive} reviews helpful.`,
@@ -191,7 +190,9 @@ export function getRecognitionStatement(
 }
 
 export function computeReviewerAchievements(
-  summary: ReviewerSummary
+  summary: ReviewerSummary,
+  reviewerName?: string,
+  perspective: 'you' | 'third-person' = 'you'
 ): ReviewerAchievement[] {
   const craftList = Object.values(summary.byCraft);
   const earnedCrafts = craftList.filter(
@@ -205,22 +206,71 @@ export function computeReviewerAchievements(
   );
   const hasExpert = craftList.some((c) => c.level === 'Expert');
 
+  const people = summary.uniqueCreatorsHelped;
+  const peopleWord = people === 1 ? 'person' : 'people';
+  const firstName = reviewerName?.trim().split(/\s+/)[0] || 'this reviewer';
+  const possessive = perspective === 'you' ? 'your' : `${firstName}’s`;
+  const thirdPersonPossessive = `${firstName}’s`;
+
+  const impactSentence =
+    people > 0
+      ? `${people} ${peopleWord} got their projects to a better place as a result of ${possessive} reviews.`
+      : 'Earned by delivering trusted, actionable critique across creators.';
+  const thirdPersonImpact =
+    people > 0
+      ? `${people} ${peopleWord} got their projects to a better place as a result of ${thirdPersonPossessive} reviews.`
+      : `${firstName} earned verified reviewer recognition on Show Your Work.`;
+
   return [
     {
-      id: 'first-helpful',
-      title: 'First Helpful Mark',
-      description: 'Had a review marked helpful by a creator.',
+      id: 'expert-tier',
+      title: 'Expert Reviewer',
+      badgeLabel: `Expert Reviewer · ${summary.topCraft.craft}`,
+      description: hasExpert
+        ? impactSentence
+        : 'Reach 15+ points from 2+ creators in one craft.',
+      shareHeadline: thirdPersonImpact,
+      tone: 'gold',
+      unlocked: hasExpert,
+      progressLabel: hasExpert ? undefined : `${summary.topCraft.points} / 15 pts`,
+    },
+    {
+      id: 'trusted-tier',
+      title: 'Trusted Reviewer',
+      badgeLabel: `Trusted Reviewer · ${summary.topCraft.craft}`,
+      description: hasTrusted
+        ? impactSentence
+        : 'Reach 5+ points from 2+ creators in one craft.',
+      shareHeadline: thirdPersonImpact,
+      tone: 'purple',
+      unlocked: hasTrusted,
+      progressLabel: hasTrusted ? undefined : `${summary.topCraft.points} / 5 pts`,
+    },
+    {
+      id: 'rising-tier',
+      title: 'Rising Reviewer',
+      badgeLabel: `Rising Reviewer · ${summary.topCraft.craft}`,
+      description: hasRising
+        ? `${people} ${peopleWord} found ${possessive} feedback genuinely helpful.`
+        : 'Reach 2+ points from 2+ creators in one craft.',
+      shareHeadline: `${people} ${peopleWord} found ${thirdPersonPossessive} reviews genuinely helpful.`,
       tone: 'sky',
-      unlocked: summary.totalMarkedCount >= 1,
-      progressLabel:
-        summary.totalMarkedCount >= 1
-          ? undefined
-          : `${summary.totalMarkedCount} / 1 mark`,
+      unlocked: hasRising,
+      progressLabel: hasRising ? undefined : `${summary.topCraft.points} / 2 pts`,
     },
     {
       id: 'work-catalyst',
       title: 'Work Catalyst',
-      description: 'Review marked as “Improved My Work” (+2 pts).',
+      badgeLabel: 'Work Catalyst',
+      description:
+        summary.improvedCount > 0
+          ? `${summary.improvedCount} ${
+              summary.improvedCount === 1 ? 'project' : 'projects'
+            } directly improved from ${possessive} critique.`
+          : 'Have a review marked “Improved My Work” (+2 pts).',
+      shareHeadline: `${summary.improvedCount} ${
+        summary.improvedCount === 1 ? 'project' : 'projects'
+      } directly improved from ${thirdPersonPossessive} critique.`,
       tone: 'emerald',
       unlocked: summary.improvedCount >= 1,
       progressLabel:
@@ -229,50 +279,58 @@ export function computeReviewerAchievements(
           : `${summary.improvedCount} / 1 improved`,
     },
     {
-      id: 'rising-tier',
-      title: 'Rising Reviewer',
-      description: 'Reached Rising tier in any craft (2+ pts, 2 creators).',
-      tone: 'sky',
-      unlocked: hasRising,
-    },
-    {
-      id: 'trusted-tier',
-      title: 'Trusted Reviewer',
-      description: 'Reached Trusted tier in any craft (5+ pts, 2 creators).',
-      tone: 'purple',
-      unlocked: hasTrusted,
-    },
-    {
-      id: 'expert-tier',
-      title: 'Expert Reviewer',
-      description: 'Reached Expert tier in any craft (15+ pts, 2 creators).',
-      tone: 'gold',
-      unlocked: hasExpert,
-    },
-    {
       id: 'portfolio-mentor',
       title: 'Portfolio Mentor',
-      description: 'Helped 3 or more creators improve their projects.',
+      badgeLabel: 'Portfolio Mentor',
+      description:
+        people >= 3
+          ? `${people} ${peopleWord} pushed their work closer to portfolio-ready standard with ${possessive} help.`
+          : 'Help 3 or more creators improve their work.',
+      shareHeadline: `${people} ${peopleWord} brought their work closer to portfolio-ready standard with ${thirdPersonPossessive} feedback.`,
       tone: 'emerald',
-      unlocked: summary.uniqueCreatorsHelped >= 3,
-      progressLabel:
-        summary.uniqueCreatorsHelped >= 3
-          ? undefined
-          : `${summary.uniqueCreatorsHelped} / 3 people`,
+      unlocked: people >= 3,
+      progressLabel: people >= 3 ? undefined : `${people} / 3 people`,
     },
     {
       id: 'multi-craft',
       title: 'Cross-Craft Eye',
-      description: 'Earned marked reviews across 2+ craft disciplines.',
+      badgeLabel: 'Cross-Craft Eye',
+      description:
+        earnedCrafts >= 2
+          ? `Recognized across ${earnedCrafts} different craft disciplines.`
+          : 'Earn helpful marks across 2+ craft disciplines.',
+      shareHeadline: `Recognized for helpful critique across ${earnedCrafts} craft disciplines.`,
       tone: 'indigo',
       unlocked: earnedCrafts >= 2,
       progressLabel:
         earnedCrafts >= 2 ? undefined : `${earnedCrafts} / 2 crafts`,
     },
     {
+      id: 'first-helpful',
+      title: 'First Helpful Mark',
+      badgeLabel: 'Verified Helpful',
+      description:
+        summary.totalMarkedCount >= 1
+          ? `${summary.totalMarkedCount} ${
+              summary.totalMarkedCount === 1 ? 'review' : 'reviews'
+            } marked helpful by creators.`
+          : 'Have your first review marked helpful by a creator.',
+      shareHeadline: `${summary.totalMarkedCount} ${
+        summary.totalMarkedCount === 1 ? 'review' : 'reviews'
+      } marked helpful by creators on Show Your Work.`,
+      tone: 'sky',
+      unlocked: summary.totalMarkedCount >= 1,
+      progressLabel:
+        summary.totalMarkedCount >= 1
+          ? undefined
+          : `${summary.totalMarkedCount} / 1 mark`,
+    },
+    {
       id: 'founding',
       title: 'Founding Reviewer',
-      description: 'Contributed structured critique during early launch.',
+      badgeLabel: 'Founding Reviewer',
+      description: 'Helped shape early community critique standards from day one.',
+      shareHeadline: `${reviewerName || 'Verified reviewer'} helped shape early community critique on Show Your Work.`,
       tone: 'gold',
       unlocked: summary.isFoundingReviewer,
     },

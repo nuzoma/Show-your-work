@@ -1,14 +1,57 @@
 import React, { useMemo, useState } from 'react';
 import { Award, Check, Copy, Download, Link2, Sparkles, X } from 'lucide-react';
-import { LEVEL_THEME, ReviewerSummary, User } from '../types';
+import {
+  AchievementTone,
+  LEVEL_THEME,
+  ReviewerAchievement,
+  ReviewerSummary,
+  User,
+} from '../types';
 import { getRecognitionStatement } from '../utils/reputation';
 
 interface ShareRecognitionModalProps {
   user: User;
   summary: ReviewerSummary;
   isOwnProfile: boolean;
+  achievement?: ReviewerAchievement | null;
   onClose: () => void;
 }
+
+const TONE_PALETTE: Record<
+  AchievementTone,
+  { bg: string; fg: string; classBg: string; classFg: string }
+> = {
+  sky: {
+    bg: '#E0F2FE',
+    fg: '#0369A1',
+    classBg: 'bg-[#E0F2FE]',
+    classFg: 'text-[#0369A1]',
+  },
+  emerald: {
+    bg: '#DCFCE7',
+    fg: '#15803D',
+    classBg: 'bg-[#DCFCE7]',
+    classFg: 'text-[#15803D]',
+  },
+  purple: {
+    bg: '#F3E8FF',
+    fg: '#7E22CE',
+    classBg: 'bg-[#F3E8FF]',
+    classFg: 'text-[#7E22CE]',
+  },
+  gold: {
+    bg: '#FEF3C7',
+    fg: '#B45309',
+    classBg: 'bg-[#FEF3C7]',
+    classFg: 'text-[#B45309]',
+  },
+  indigo: {
+    bg: '#EEF2FF',
+    fg: '#4338CA',
+    classBg: 'bg-[#EEF2FF]',
+    classFg: 'text-[#4338CA]',
+  },
+};
 
 function wrapCanvasText(
   ctx: CanvasRenderingContext2D,
@@ -65,6 +108,7 @@ export function ShareRecognitionModal({
   user,
   summary,
   isOwnProfile,
+  achievement = null,
   onClose,
 }: ShareRecognitionModalProps) {
   const [copiedText, setCopiedText] = useState(false);
@@ -76,34 +120,59 @@ export function ShareRecognitionModal({
     return `${window.location.origin}/#profile/${user.id}`;
   }, [user.id]);
 
-  // Share card always uses third-person so it reads naturally on LinkedIn/X/portfolio
-  const cardCopy = useMemo(
+  const defaultCopy = useMemo(
     () => getRecognitionStatement(user.name, summary, 'third-person'),
     [user.name, summary]
   );
 
-  const levelTheme = LEVEL_THEME[summary.topCraft.level];
+  const badgeTitle = achievement
+    ? achievement.badgeLabel || achievement.title
+    : defaultCopy.tierTitle;
+  const heroHeadline = achievement?.shareHeadline || defaultCopy.headline;
+  const subline = defaultCopy.subline;
+
+  const badgeStyle = useMemo(() => {
+    if (achievement) {
+      return TONE_PALETTE[achievement.tone];
+    }
+    const levelTheme = LEVEL_THEME[summary.topCraft.level];
+    const hexMap = {
+      Expert: { bg: '#FEF3C7', fg: '#B45309' },
+      Trusted: { bg: '#F3E8FF', fg: '#7E22CE' },
+      Rising: { bg: '#E0F2FE', fg: '#0369A1' },
+      New: { bg: '#F3F4F6', fg: '#4B5563' },
+    }[summary.topCraft.level];
+
+    return {
+      bg: hexMap.bg,
+      fg: hexMap.fg,
+      classBg: levelTheme.bg,
+      classFg: levelTheme.text,
+    };
+  }, [achievement, summary.topCraft.level]);
 
   const shareText = useMemo(() => {
-    const levelLabel =
-      summary.topCraft.level === 'New'
-        ? `Reviewer in ${summary.topCraft.craft}`
-        : `${summary.topCraft.level} Reviewer in ${summary.topCraft.craft}`;
+    const people = summary.uniqueCreatorsHelped;
+    const peopleWord = people === 1 ? 'person' : 'people';
 
-    if (summary.improvedCount > 0 && summary.uniqueCreatorsHelped > 0) {
-      const creatorWord =
-        summary.uniqueCreatorsHelped === 1 ? 'creator' : 'creators';
-      return `Recognized as an ${levelLabel} on Show Your Work — ${summary.uniqueCreatorsHelped} ${creatorWord} got their work to portfolio-ready standard with my feedback (${summary.totalMarkedCount} marked reviews, ${summary.totalPoints} pts). View my verified critique profile: ${profileUrl}`;
+    if (achievement) {
+      const impact =
+        people > 0
+          ? `${people} ${peopleWord} got their projects to a better place as a result of my reviews`
+          : `${summary.totalMarkedCount} reviews marked helpful by creators`;
+      return `Unlocked “${achievement.title}” on Show Your Work — ${impact} (${summary.totalPoints} verified pts). View my verified critique profile: ${profileUrl}`;
     }
 
-    if (summary.totalMarkedCount > 0 && summary.uniqueCreatorsHelped > 0) {
-      const creatorWord =
-        summary.uniqueCreatorsHelped === 1 ? 'creator' : 'creators';
-      return `${summary.uniqueCreatorsHelped} ${creatorWord} found my reviews helpful on Show Your Work (${summary.totalMarkedCount} marked reviews). View my verified critique profile: ${profileUrl}`;
+    if (summary.improvedCount > 0 && people > 0) {
+      return `Recognized as ${defaultCopy.tierTitle} on Show Your Work — ${people} ${peopleWord} got their projects to a better place as a result of my reviews (${summary.totalMarkedCount} marked reviews, ${summary.totalPoints} pts). View my verified critique profile: ${profileUrl}`;
+    }
+
+    if (summary.totalMarkedCount > 0 && people > 0) {
+      return `${people} ${peopleWord} found my reviews helpful on Show Your Work (${summary.totalMarkedCount} marked reviews). View my verified critique profile: ${profileUrl}`;
     }
 
     return `Reviewing work on Show Your Work — verified critique reputation earned strictly from creators. ${profileUrl}`;
-  }, [summary, profileUrl]);
+  }, [achievement, defaultCopy.tierTitle, summary, profileUrl]);
 
   async function handleCopyText() {
     try {
@@ -134,11 +203,9 @@ export function ShareRecognitionModal({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Soft neutral outer background (#F8F9FA)
       ctx.fillStyle = '#F8F9FA';
       ctx.fillRect(0, 0, 1200, 630);
 
-      // Crisp white card container
       ctx.fillStyle = '#FFFFFF';
       drawRoundedRect(ctx, 48, 48, 1104, 534, 28);
       ctx.fill();
@@ -146,7 +213,6 @@ export function ShareRecognitionModal({
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Top Brand Row
       ctx.fillStyle = '#4F46E5';
       drawRoundedRect(ctx, 96, 92, 34, 34, 8);
       ctx.fill();
@@ -164,54 +230,28 @@ export function ShareRecognitionModal({
 
       ctx.fillStyle = '#6B7280';
       ctx.font = '500 18px "Plus Jakarta Sans", system-ui, sans-serif';
-      const badgeRight = 'Verified Critique Reputation';
+      const badgeRight = achievement
+        ? 'Verified Reviewer Badge'
+        : 'Verified Critique Reputation';
       const rightMetrics = ctx.measureText(badgeRight);
       ctx.fillText(badgeRight, 1104 - rightMetrics.width, 117);
 
-      // Level pill
-      const levelBg =
-        summary.topCraft.level === 'Expert'
-          ? '#FEF3C7'
-          : summary.topCraft.level === 'Trusted'
-          ? '#F3E8FF'
-          : summary.topCraft.level === 'Rising'
-          ? '#E0F2FE'
-          : '#F3F4F6';
-      const levelFg =
-        summary.topCraft.level === 'Expert'
-          ? '#B45309'
-          : summary.topCraft.level === 'Trusted'
-          ? '#7E22CE'
-          : summary.topCraft.level === 'Rising'
-          ? '#0369A1'
-          : '#4B5563';
-
       ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
-      const levelTextWidth = ctx.measureText(cardCopy.tierTitle).width;
-      ctx.fillStyle = levelBg;
+      const levelTextWidth = ctx.measureText(badgeTitle).width;
+      ctx.fillStyle = badgeStyle.bg;
       drawRoundedRect(ctx, 96, 168, levelTextWidth + 40, 40, 20);
       ctx.fill();
-      ctx.fillStyle = levelFg;
-      ctx.fillText(cardCopy.tierTitle, 116, 194);
+      ctx.fillStyle = badgeStyle.fg;
+      ctx.fillText(badgeTitle, 116, 194);
 
-      // Hero Impact Headline
       ctx.fillStyle = '#111827';
-      ctx.font = '700 40px "Plus Jakarta Sans", system-ui, sans-serif';
-      const nextY = wrapCanvasText(
-        ctx,
-        cardCopy.headline,
-        96,
-        266,
-        1008,
-        52
-      );
+      ctx.font = '700 38px "Plus Jakarta Sans", system-ui, sans-serif';
+      const nextY = wrapCanvasText(ctx, heroHeadline, 96, 266, 1008, 50);
 
-      // Subline
       ctx.fillStyle = '#6B7280';
       ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(cardCopy.subline, 96, Math.max(nextY + 12, 370));
+      ctx.fillText(subline, 96, Math.max(nextY + 12, 376));
 
-      // Divider
       ctx.strokeStyle = '#E5E7EB';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -219,7 +259,6 @@ export function ShareRecognitionModal({
       ctx.lineTo(1104, 446);
       ctx.stroke();
 
-      // Reviewer Identity Bottom Left
       ctx.fillStyle = user.avatarBg;
       drawRoundedRect(ctx, 96, 476, 60, 60, 16);
       ctx.fill();
@@ -235,7 +274,6 @@ export function ShareRecognitionModal({
       ctx.font = '400 18px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(user.role, 174, 530);
 
-      // Metrics Bottom Right
       ctx.textAlign = 'right';
       ctx.fillStyle = '#10B981';
       ctx.font = '700 32px "JetBrains Mono", monospace';
@@ -243,7 +281,9 @@ export function ShareRecognitionModal({
       ctx.fillStyle = '#6B7280';
       ctx.font = '500 16px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(
-        `${summary.uniqueCreatorsHelped} creators helped`,
+        `${summary.uniqueCreatorsHelped} ${
+          summary.uniqueCreatorsHelped === 1 ? 'person' : 'people'
+        } helped`,
         1104,
         532
       );
@@ -255,7 +295,8 @@ export function ShareRecognitionModal({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
-      link.download = `show-your-work-${slug || 'reviewer'}-recognition.png`;
+      const badgeSlug = achievement ? `-${achievement.id}` : '-recognition';
+      link.download = `show-your-work-${slug || 'reviewer'}${badgeSlug}.png`;
       link.href = dataUrl;
       link.click();
     } finally {
@@ -277,12 +318,14 @@ export function ShareRecognitionModal({
               id="share-recognition-title"
               className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
             >
-              {isOwnProfile
+              {achievement
+                ? `Share “${achievement.title}” Badge`
+                : isOwnProfile
                 ? 'Share Your Reviewer Recognition'
                 : `Share ${user.name}’s Impact`}
             </h2>
             <p className="text-xs sm:text-sm text-[#6B7280] mt-0.5">
-              Verified critique reputation you can download or link on LinkedIn, X, or your portfolio.
+              Download as a card image or copy ready-to-share text for LinkedIn, X, or your portfolio.
             </p>
           </div>
           <button
@@ -306,33 +349,34 @@ export function ShareRecognitionModal({
                 <span>Show Your Work</span>
               </span>
               <span className="text-xs text-[#6B7280]">
-                Verified Critique Reputation
+                {achievement
+                  ? 'Verified Reviewer Badge'
+                  : 'Verified Critique Reputation'}
               </span>
             </div>
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-3 py-1 text-xs ${levelTheme.bg} ${levelTheme.text}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-3 py-1 text-xs ${badgeStyle.classBg} ${badgeStyle.classFg}`}
                 >
                   <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{cardCopy.tierTitle}</span>
+                  <span>{badgeTitle}</span>
                 </span>
-                {summary.isFoundingReviewer && (
-                  <span className="inline-flex items-center gap-1 rounded-full font-semibold px-2.5 py-1 text-xs bg-[#FEF3C7] text-[#B45309]">
-                    <Sparkles className="w-3 h-3" aria-hidden="true" />
-                    <span>Founding Reviewer</span>
-                  </span>
-                )}
+                {summary.isFoundingReviewer &&
+                  achievement?.id !== 'founding' && (
+                    <span className="inline-flex items-center gap-1 rounded-full font-semibold px-2.5 py-1 text-xs bg-[#FEF3C7] text-[#B45309]">
+                      <Sparkles className="w-3 h-3" aria-hidden="true" />
+                      <span>Founding Reviewer</span>
+                    </span>
+                  )}
               </div>
 
               <p className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight leading-snug [text-wrap:balance]">
-                {cardCopy.headline}
+                {heroHeadline}
               </p>
 
-              <p className="text-xs sm:text-sm text-[#6B7280]">
-                {cardCopy.subline}
-              </p>
+              <p className="text-xs sm:text-sm text-[#6B7280]">{subline}</p>
             </div>
 
             <div className="pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
@@ -362,7 +406,7 @@ export function ShareRecognitionModal({
                 </div>
                 <div className="text-xs text-[#6B7280]">
                   {summary.uniqueCreatorsHelped}{' '}
-                  {summary.uniqueCreatorsHelped === 1 ? 'creator' : 'creators'}{' '}
+                  {summary.uniqueCreatorsHelped === 1 ? 'person' : 'people'}{' '}
                   helped
                 </div>
               </div>

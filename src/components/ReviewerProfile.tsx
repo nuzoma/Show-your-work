@@ -5,7 +5,6 @@ import {
   Award,
   Check,
   Compass,
-  Lock,
   Share2,
   Sparkles,
   Users,
@@ -16,15 +15,15 @@ import {
   CRAFTS,
   Feedback,
   Project,
+  ReviewerAchievement,
   User,
 } from '../types';
 import {
   computeReviewerAchievements,
   computeReviewerSummary,
   formatShortDate,
-  getRecognitionStatement,
 } from '../utils/reputation';
-import { CraftTag, FoundingTag, LevelBadge } from './CraftTag';
+import { CraftTag, LevelBadge } from './CraftTag';
 import { ShareRecognitionModal } from './ShareRecognitionModal';
 
 interface ReviewerProfileProps {
@@ -38,38 +37,18 @@ interface ReviewerProfileProps {
   onOpenSettings: () => void;
 }
 
-const ACHIEVEMENT_TONE_CLASSES: Record<
+const BADGE_STYLE: Record<
   AchievementTone,
-  { surface: string; badgeBg: string; badgeText: string }
+  { pillBg: string; pillText: string }
 > = {
-  sky: {
-    surface: 'bg-[#F0F9FF]',
-    badgeBg: 'bg-[#E0F2FE]',
-    badgeText: 'text-[#0369A1]',
-  },
-  emerald: {
-    surface: 'bg-[#F0FDF4]',
-    badgeBg: 'bg-[#DCFCE7]',
-    badgeText: 'text-[#15803D]',
-  },
-  purple: {
-    surface: 'bg-[#FAF5FF]',
-    badgeBg: 'bg-[#F3E8FF]',
-    badgeText: 'text-[#7E22CE]',
-  },
-  gold: {
-    surface: 'bg-[#FFFBEB]',
-    badgeBg: 'bg-[#FEF3C7]',
-    badgeText: 'text-[#B45309]',
-  },
-  indigo: {
-    surface: 'bg-[#F5F7FF]',
-    badgeBg: 'bg-[#EEF2FF]',
-    badgeText: 'text-[#4338CA]',
-  },
+  sky: { pillBg: 'bg-[#E0F2FE]', pillText: 'text-[#0369A1]' },
+  emerald: { pillBg: 'bg-[#DCFCE7]', pillText: 'text-[#15803D]' },
+  purple: { pillBg: 'bg-[#F3E8FF]', pillText: 'text-[#7E22CE]' },
+  gold: { pillBg: 'bg-[#FEF3C7]', pillText: 'text-[#B45309]' },
+  indigo: { pillBg: 'bg-[#EEF2FF]', pillText: 'text-[#4338CA]' },
 };
 
-function AchievementIcon({ id, className }: { id: AchievementId; className?: string }) {
+function BadgeIcon({ id, className }: { id: AchievementId; className?: string }) {
   switch (id) {
     case 'first-helpful':
       return <Check className={className} aria-hidden="true" />;
@@ -96,8 +75,12 @@ export function ReviewerProfile({
 }: ReviewerProfileProps) {
   const [activeTab, setActiveTab] = useState<'critique' | 'projects'>('critique');
   const [timelineFilter, setTimelineFilter] = useState<'all' | 'improved'>('all');
-  const [showAllAchievements, setShowAllAchievements] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(false);
+  const [showUpcoming, setShowUpcoming] = useState(false);
+  const [shareTarget, setShareTarget] = useState<{
+    open: boolean;
+    achievement?: ReviewerAchievement | null;
+  }>({ open: false, achievement: null });
+
   const isOwnProfile = currentUserId === user.id;
 
   const summary = useMemo(
@@ -106,21 +89,23 @@ export function ReviewerProfile({
   );
 
   const achievements = useMemo(
-    () => computeReviewerAchievements(summary),
-    [summary]
+    () =>
+      computeReviewerAchievements(
+        summary,
+        user.name,
+        isOwnProfile ? 'you' : 'third-person'
+      ),
+    [summary, user.name, isOwnProfile]
   );
 
-  const unlockedCount = useMemo(
-    () => achievements.filter((a) => a.unlocked).length,
+  const earnedBadges = useMemo(
+    () => achievements.filter((a) => a.unlocked),
     [achievements]
   );
-
-  const displayedAchievements = useMemo(() => {
-    const sorted = [...achievements].sort(
-      (a, b) => Number(b.unlocked) - Number(a.unlocked)
-    );
-    return showAllAchievements ? sorted : sorted.slice(0, 6);
-  }, [achievements, showAllAchievements]);
+  const upcomingBadges = useMemo(
+    () => achievements.filter((a) => !a.unlocked),
+    [achievements]
+  );
 
   const activeCrafts = useMemo(
     () =>
@@ -128,16 +113,6 @@ export function ReviewerProfile({
         (rep) => rep.points > 0 || rep.craft === user.primaryCraft
       ),
     [summary, user.primaryCraft]
-  );
-
-  const recognition = useMemo(
-    () =>
-      getRecognitionStatement(
-        user.name,
-        summary,
-        isOwnProfile ? 'you' : 'third-person'
-      ),
-    [user.name, summary, isOwnProfile]
   );
 
   const projectMap = useMemo(
@@ -167,7 +142,7 @@ export function ReviewerProfile({
   );
 
   return (
-    <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+    <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -178,34 +153,23 @@ export function ReviewerProfile({
           <span>Back</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        {isOwnProfile && (
           <button
             type="button"
-            onClick={() => setShowShareModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-[#4F46E5] bg-[#EEF2FF]/75 border border-[#C7D2FE] rounded-full hover:bg-[#EEF2FF] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={onOpenSettings}
+            className="px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#111827] bg-white border border-[#E5E7EB] rounded-full hover:bg-[#F8F9FA] transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Share Recognition</span>
+            Edit Profile
           </button>
-
-          {isOwnProfile && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-[#111827] bg-white border border-[#E5E7EB] rounded-full hover:bg-[#F8F9FA] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Edit Profile &amp; Settings
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Unified Credential & Impact Card */}
+      {/* Clean Unified Identity & Stats Card */}
       <section className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]">
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-5">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
           <div className="flex items-start gap-4 min-w-0">
             <span
-              className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
+              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-lg sm:text-xl font-bold shrink-0"
               style={{
                 backgroundColor: user.avatarBg,
                 color: user.avatarText,
@@ -214,166 +178,176 @@ export function ReviewerProfile({
               {user.avatarInitials}
             </span>
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight break-words">
-                {user.name}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight break-words">
+                  {user.name}
+                </h1>
+                <LevelBadge
+                  level={summary.topCraft.level}
+                  craft={summary.topCraft.craft}
+                />
+              </div>
               <p className="text-sm text-[#6B7280] mt-0.5 break-words">
                 {user.role} · {user.primaryCraft}
               </p>
-              <p className="mt-3 text-[15px] text-[#374151] leading-relaxed max-w-2xl break-words">
+              <p className="mt-3 text-sm sm:text-[15px] text-[#374151] leading-relaxed max-w-2xl break-words">
                 {user.bio}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center md:flex-col md:items-end gap-2 shrink-0">
-            <LevelBadge
-              level={summary.topCraft.level}
-              craft={summary.topCraft.craft}
-              large
-            />
-            {summary.isFoundingReviewer && <FoundingTag />}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShareTarget({ open: true, achievement: null })}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-[#4F46E5] bg-[#EEF2FF]/75 border border-[#C7D2FE] rounded-full hover:bg-[#EEF2FF] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start"
+          >
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Share Profile</span>
+          </button>
         </div>
 
-        {/* Recognition Impact Statement */}
-        <div className="mt-6 pt-5 border-t border-[#E5E7EB]">
-          <p className="text-base sm:text-lg font-semibold text-[#111827] leading-snug">
-            {recognition.headline}
-          </p>
-        </div>
+        {/* Clean 4-Metric Row + Quiet Unboxed Craft Breakdown */}
+        <div className="mt-6 pt-6 border-t border-[#E5E7EB] space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-5">
+            <div>
+              <div className="text-xs font-medium text-[#6B7280]">Total Points</div>
+              <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
+                {summary.totalPoints}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs font-medium text-[#6B7280]">Marked Helpful</div>
+              <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
+                {summary.totalMarkedCount}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs font-medium text-[#6B7280]">Improved Work</div>
+              <div className="mt-1 text-2xl font-bold text-[#10B981] font-mono tabular-nums">
+                {summary.improvedCount}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs font-medium text-[#6B7280]">People Helped</div>
+              <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
+                {summary.uniqueCreatorsHelped}
+              </div>
+            </div>
+          </div>
 
-        {/* 4-Column Verifiable Stats Strip */}
-        <div className="mt-5 pt-5 border-t border-[#E5E7EB] grid grid-cols-2 sm:grid-cols-4 gap-5">
-          <div>
-            <div className="text-xs font-medium text-[#6B7280]">Total Points</div>
-            <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
-              {summary.totalPoints}
+          {activeCrafts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B7280] tabular-nums">
+              <span className="font-medium text-[#111827]">Points by craft:</span>
+              {activeCrafts.map((rep, idx) => (
+                <React.Fragment key={rep.craft}>
+                  {idx > 0 && <span aria-hidden="true">·</span>}
+                  <span>
+                    {rep.craft}{' '}
+                    <strong className="font-semibold text-[#111827]">
+                      {rep.points}
+                    </strong>
+                  </span>
+                </React.Fragment>
+              ))}
             </div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-[#6B7280]">Marked Helpful</div>
-            <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
-              {summary.totalMarkedCount}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-[#6B7280]">Improved Work</div>
-            <div className="mt-1 text-2xl font-bold text-[#10B981] font-mono tabular-nums">
-              {summary.improvedCount}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-[#6B7280]">People Helped</div>
-            <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
-              {summary.uniqueCreatorsHelped}
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* Minimal, Neatly Placed Achievements & Badges Section */}
-      <section className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E5E7EB] space-y-5">
+      {/* Clean, Minimal, Shareable Achievements & Badges */}
+      <section className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E5E7EB] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-[#111827] tracking-tight">
               Achievements &amp; Badges
             </h2>
             <p className="text-xs sm:text-sm text-[#6B7280]">
-              Unlocked automatically when creators mark your feedback helpful—with email alerts enabled in Settings.
+              Share any earned badge to showcase your verified impact as a reviewer.
             </p>
           </div>
-          <div className="flex items-center gap-3 text-xs">
-            <span className="font-semibold text-[#111827] tabular-nums">
-              {unlockedCount} of {achievements.length} earned
-            </span>
-            {achievements.length > 6 && (
-              <button
-                type="button"
-                onClick={() => setShowAllAchievements((v) => !v)}
-                className="font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
-              >
-                {showAllAchievements ? 'Show fewer' : 'View all'}
-              </button>
-            )}
-          </div>
+          {upcomingBadges.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowUpcoming((v) => !v)}
+              className="text-xs font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+            >
+              {showUpcoming
+                ? 'Hide upcoming'
+                : `Upcoming (${upcomingBadges.length})`}
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {displayedAchievements.map((ach) => {
-            const palette = ACHIEVEMENT_TONE_CLASSES[ach.tone];
-            return (
-              <div
-                key={ach.id}
-                className={`rounded-xl p-3.5 transition-colors flex items-start gap-3 ${
-                  ach.unlocked ? palette.surface : 'bg-[#F8F9FA] opacity-70'
-                }`}
-              >
-                <span
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                    ach.unlocked
-                      ? `${palette.badgeBg} ${palette.badgeText}`
-                      : 'bg-[#E5E7EB] text-[#6B7280]'
-                  }`}
+        {earnedBadges.length === 0 ? (
+          <div className="rounded-xl bg-[#F8F9FA] px-4 py-5 text-sm text-[#6B7280]">
+            No badges earned yet. Leave thoughtful critique on projects—creators unlock badges for you when they mark your reviews helpful.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E5E7EB]">
+            {earnedBadges.map((ach) => {
+              const style = BADGE_STYLE[ach.tone];
+              return (
+                <div
+                  key={ach.id}
+                  className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                 >
-                  {ach.unlocked ? (
-                    <AchievementIcon id={ach.id} className="w-4 h-4" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                </span>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="space-y-1 min-w-0">
                     <span
-                      className={`text-xs font-semibold truncate ${
-                        ach.unlocked ? 'text-[#111827]' : 'text-[#4B5563]'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${style.pillBg} ${style.pillText}`}
                     >
-                      {ach.title}
+                      <BadgeIcon id={ach.id} className="w-3.5 h-3.5" />
+                      <span>{ach.badgeLabel || ach.title}</span>
                     </span>
-                    <span
-                      className={`text-[11px] font-medium shrink-0 tabular-nums ${
-                        ach.unlocked ? palette.badgeText : 'text-[#6B7280]'
-                      }`}
-                    >
-                      {ach.unlocked ? 'Earned' : ach.progressLabel || 'Locked'}
-                    </span>
+                    <p className="text-sm text-[#111827] leading-snug">
+                      {ach.description}
+                    </p>
                   </div>
-                  <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
-                    {ach.description}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
 
-        {/* Compact Active Craft Standings */}
-        <div className="pt-4 border-t border-[#E5E7EB] space-y-2.5">
-          <div className="text-xs font-semibold text-[#6B7280]">
-            Craft Standings
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShareTarget({ open: true, achievement: ach })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#4F46E5] bg-white border border-[#E5E7EB] hover:border-[#4F46E5] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center"
+                  >
+                    <Share2 className="w-3 h-3" aria-hidden="true" />
+                    <span>Share</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            {activeCrafts.map((rep) => (
-              <div
-                key={rep.craft}
-                className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-[#F8F9FA] px-3 py-2 text-xs"
-              >
-                <CraftTag craft={rep.craft} />
-                <LevelBadge level={rep.level} />
-                <span className="font-mono font-semibold text-[#111827] tabular-nums">
-                  {rep.points} pts
-                </span>
-                {rep.nextLevel && (
-                  <span className="text-[#6B7280] tabular-nums">
-                    · {rep.pointsNeeded > 0 ? `${rep.pointsNeeded} pts to ${rep.nextLevel}` : `${rep.creatorsNeeded} more creator`}
-                  </span>
-                )}
-              </div>
-            ))}
+        )}
+
+        {showUpcoming && upcomingBadges.length > 0 && (
+          <div className="pt-4 border-t border-[#E5E7EB] space-y-2.5">
+            <div className="text-xs font-medium text-[#6B7280]">
+              Next milestones
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {upcomingBadges.map((ach) => (
+                <div
+                  key={ach.id}
+                  className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#374151]">
+                      {ach.title}
+                    </div>
+                    <div className="text-[#6B7280] truncate">
+                      {ach.description}
+                    </div>
+                  </div>
+                  {ach.progressLabel && (
+                    <span className="font-mono text-[11px] text-[#6B7280] shrink-0 tabular-nums">
+                      {ach.progressLabel}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Clean Tabbed History: Verified Critique | Posted Projects */}
@@ -415,7 +389,7 @@ export function ReviewerProfile({
                     : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
-                All Marked ({summary.totalMarkedCount})
+                All ({summary.totalMarkedCount})
               </button>
               <button
                 type="button"
@@ -426,7 +400,7 @@ export function ReviewerProfile({
                     : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
-                Improved My Work ({summary.improvedCount})
+                Improved Work ({summary.improvedCount})
               </button>
             </div>
           )}
@@ -555,12 +529,13 @@ export function ReviewerProfile({
         )}
       </section>
 
-      {showShareModal && (
+      {shareTarget.open && (
         <ShareRecognitionModal
           user={user}
           summary={summary}
           isOwnProfile={isOwnProfile}
-          onClose={() => setShowShareModal(false)}
+          achievement={shareTarget.achievement}
+          onClose={() => setShareTarget({ open: false, achievement: null })}
         />
       )}
     </main>
@@ -636,7 +611,6 @@ export function ReviewersDirectory({
                   level={summary.topCraft.level}
                   craft={summary.topCraft.craft}
                 />
-                {summary.isFoundingReviewer && <FoundingTag />}
               </div>
 
               <p className="mt-3 text-sm text-[#6B7280] line-clamp-2 leading-relaxed">
