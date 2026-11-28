@@ -89,7 +89,7 @@ export function ReviewerProfile({
       {/* Top Credential Card */}
       <section className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
-          <div className="flex items-start gap-4">
+          <div className="flex items-start gap-4 min-w-0">
             <span
               className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
               style={{
@@ -99,14 +99,14 @@ export function ReviewerProfile({
             >
               {user.avatarInitials}
             </span>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight break-words">
                 {user.name}
               </h1>
-              <p className="text-sm text-[#6B7280] mt-0.5">
+              <p className="text-sm text-[#6B7280] mt-0.5 break-words">
                 {user.role} · Primary craft {user.primaryCraft}
               </p>
-              <p className="mt-3 text-[15px] text-[#374151] leading-relaxed max-w-2xl">
+              <p className="mt-3 text-[15px] text-[#374151] leading-relaxed max-w-2xl break-words">
                 {user.bio}
               </p>
             </div>
@@ -229,7 +229,7 @@ export function ReviewerProfile({
             </p>
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] self-start">
+          <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] self-start max-w-full overflow-x-auto">
             <button
               type="button"
               onClick={() => setTimelineFilter('all')}
@@ -301,7 +301,7 @@ export function ReviewerProfile({
                     </span>
                   </div>
 
-                  <p className="text-sm text-[#111827] leading-relaxed">
+                  <p className="text-sm text-[#111827] leading-relaxed break-words">
                     “{item.body}”
                   </p>
 
@@ -417,7 +417,7 @@ export function ReviewersDirectory({
             key={user.id}
             type="button"
             onClick={() => onOpenProfile(user.id)}
-            className="text-left bg-white rounded-2xl p-5 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
+            className="min-w-0 text-left bg-white rounded-2xl p-5 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
           >
             <div>
               <div className="flex items-start justify-between gap-3">

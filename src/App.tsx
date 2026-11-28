@@ -507,9 +507,9 @@ export default function App() {
       </div>
 
       <footer className="border-t border-[#E5E7EB] bg-white mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280] text-center sm:text-left">
           <span>Show Your Work · Structured critique over popularity</span>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-5">
             <button
               type="button"
               onClick={() => navigate({ name: 'feed' })}
@@ -539,15 +539,17 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-[#10B981] text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 bg-[#10B981] text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold"
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{toastMessage}</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{toastMessage}</span>
+          </div>
           <button
             type="button"
             onClick={() => setToastMessage(null)}
             aria-label="Dismiss notification"
-            className="ml-1 p-0.5 rounded hover:bg-white/15 cursor-pointer"
+            className="ml-1 p-0.5 rounded hover:bg-white/15 cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>

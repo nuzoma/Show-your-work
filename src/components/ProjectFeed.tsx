@@ -101,11 +101,11 @@ export function ProjectFeed({
           </div>
         </div>
 
-        <div className="mt-9 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div className="mt-9 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 min-w-0">
           <div
             role="tablist"
             aria-label="Filter projects by craft"
-            className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] overflow-x-auto"
+            className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] overflow-x-auto min-w-0 max-w-full"
           >
             <button
               type="button"
@@ -245,7 +245,7 @@ export function ProjectFeed({
             return (
               <article
                 key={project.id}
-                className="bg-white rounded-2xl p-4 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-[0_8px_24px_rgba(17,24,39,0.06)] transition-all duration-200 flex flex-col"
+                className="min-w-0 bg-white rounded-2xl p-4 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-[0_8px_24px_rgba(17,24,39,0.06)] transition-all duration-200 flex flex-col"
               >
                 {/* Top: Craft-Native Preview */}
                 <button
@@ -304,9 +304,9 @@ export function ProjectFeed({
                 </button>
 
                 {/* Middle: Title, Craft Tag & Minimal Metadata */}
-                <div className="pt-4 flex-1 flex flex-col">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <h2 className="text-[16px] font-semibold text-[#111827] leading-snug line-clamp-2">
+                <div className="pt-4 flex-1 flex flex-col min-w-0">
+                  <div className="flex items-start justify-between gap-2.5 min-w-0">
+                    <h2 className="min-w-0 text-[16px] font-semibold text-[#111827] leading-snug line-clamp-2 break-words">
                       <button
                         type="button"
                         onClick={() => onOpenProject(project.id)}

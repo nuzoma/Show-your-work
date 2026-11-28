@@ -69,25 +69,26 @@ export function Navbar({
     view.name === 'profile' && currentUser && view.userId === currentUser.id;
   const isSettings = view.name === 'settings';
 
-  function handleMobileNav(action: () => void) {
+  function handleNavAction(action: () => void) {
     setMobileMenuOpen(false);
+    setNotifOpen(false);
     action();
   }
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#E5E7EB]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
-        {/* Zone 1: Logo + Single-line brand wordmark */}
+    <header className="sticky top-0 z-30 w-full bg-white/95 backdrop-blur-sm border-b border-[#E5E7EB]">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3 lg:gap-8">
+        {/* Zone 1: Minimal Brand Mark */}
         <button
           type="button"
-          onClick={() => handleMobileNav(() => onNavigate({ name: 'feed' }))}
-          className="inline-flex items-center gap-2.5 text-[16px] sm:text-[18px] font-bold tracking-tight text-[#111827] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-md"
+          onClick={() => handleNavAction(() => onNavigate({ name: 'feed' }))}
+          className="inline-flex items-center gap-2 text-[15px] sm:text-[17px] font-bold tracking-tight text-[#111827] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-md"
         >
-          <span className="w-7 h-7 rounded-lg bg-[#4F46E5] text-white inline-flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 rounded-md bg-[#4F46E5] text-white inline-flex items-center justify-center shrink-0">
             <svg
               viewBox="0 0 20 20"
               fill="none"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
               aria-hidden="true"
             >
               <rect
@@ -97,12 +98,12 @@ export function Navbar({
                 height="14"
                 rx="3.5"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.9"
               />
               <path
                 d="M7 10.5L9.2 12.6L13.4 7.8"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.9"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -111,14 +112,14 @@ export function Navbar({
           <span>Show Your Work</span>
         </button>
 
-        {/* Zone 2: Desktop single-line navigation links */}
+        {/* Zone 2: Desktop Navigation Links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6B7280]"
+          className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#6B7280]"
         >
           <button
             type="button"
-            onClick={() => onNavigate({ name: 'feed' })}
+            onClick={() => handleNavAction(() => onNavigate({ name: 'feed' }))}
             className={`whitespace-nowrap shrink-0 py-1 cursor-pointer transition-colors hover:text-[#111827] ${
               isFeed
                 ? 'text-[#111827] underline underline-offset-8 decoration-2 decoration-[#4F46E5]'
@@ -129,7 +130,9 @@ export function Navbar({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate({ name: 'reviewers' })}
+            onClick={() =>
+              handleNavAction(() => onNavigate({ name: 'reviewers' }))
+            }
             className={`whitespace-nowrap shrink-0 py-1 cursor-pointer transition-colors hover:text-[#111827] ${
               isReviewers
                 ? 'text-[#111827] underline underline-offset-8 decoration-2 decoration-[#4F46E5]'
@@ -143,7 +146,9 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() =>
-                  onNavigate({ name: 'profile', userId: currentUser.id })
+                  handleNavAction(() =>
+                    onNavigate({ name: 'profile', userId: currentUser.id })
+                  )
                 }
                 className={`whitespace-nowrap shrink-0 py-1 cursor-pointer transition-colors hover:text-[#111827] ${
                   isOwnProfile
@@ -155,7 +160,9 @@ export function Navbar({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate({ name: 'settings' })}
+                onClick={() =>
+                  handleNavAction(() => onNavigate({ name: 'settings' }))
+                }
                 className={`whitespace-nowrap shrink-0 py-1 cursor-pointer transition-colors hover:text-[#111827] ${
                   isSettings
                     ? 'text-[#111827] underline underline-offset-8 decoration-2 decoration-[#4F46E5]'
@@ -168,32 +175,35 @@ export function Navbar({
           )}
           <button
             type="button"
-            onClick={onOpenHowItWorks}
+            onClick={() => handleNavAction(onOpenHowItWorks)}
             className="whitespace-nowrap shrink-0 py-1 cursor-pointer transition-colors hover:text-[#111827]"
           >
             How It Works
           </button>
         </nav>
 
-        {/* Zone 3: Notifications + Primary CTA (or Log In / Sign Up) + mobile toggle */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Zone 3: Actions & Mobile Toggle */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {currentUser ? (
             <>
               <div className="relative" ref={notifRef}>
                 <button
                   type="button"
-                  onClick={() => setNotifOpen((v) => !v)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setNotifOpen((v) => !v);
+                  }}
                   aria-label={
                     unreadCount > 0
                       ? `Notifications (${unreadCount} unread)`
                       : 'Notifications'
                   }
                   aria-expanded={notifOpen}
-                  className="relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E5E7EB] bg-white text-[#374151] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer"
+                  className="relative inline-flex items-center justify-center w-9 h-9 rounded-full text-[#4B5563] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors cursor-pointer"
                 >
-                  <Bell className="w-4 h-4" aria-hidden="true" />
+                  <Bell className="w-[18px] h-[18px]" aria-hidden="true" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#4F46E5] text-white text-[10px] font-bold font-mono tabular-nums inline-flex items-center justify-center">
+                    <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#4F46E5] text-white text-[10px] font-bold font-mono tabular-nums inline-flex items-center justify-center">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -203,7 +213,7 @@ export function Navbar({
                   <div
                     role="dialog"
                     aria-label="Notifications"
-                    className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-[#E5E7EB] shadow-lg overflow-hidden z-40"
+                    className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 bg-white rounded-2xl border border-[#E5E7EB] shadow-lg overflow-hidden z-40"
                   >
                     <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-[#111827]">
@@ -226,7 +236,7 @@ export function Navbar({
                           All caught up
                         </p>
                         <p className="text-xs text-[#6B7280] mt-1">
-                          You’ll see alerts here when creators tag you or reviewers @mention you.
+                          Alerts appear when creators tag you or reviewers @mention you.
                         </p>
                       </div>
                     ) : (
@@ -267,7 +277,7 @@ export function Navbar({
                                 <span className="w-8 h-8 rounded-full bg-[#F3F4F6] shrink-0 mt-0.5" />
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs sm:text-[13px] text-[#111827] leading-snug">
+                                <p className="text-xs sm:text-[13px] text-[#111827] leading-snug break-words">
                                   {notif.message}
                                 </p>
                                 <div className="mt-1 flex items-center gap-2 text-[11px] text-[#6B7280] tabular-nums">
@@ -290,26 +300,31 @@ export function Navbar({
 
               <button
                 type="button"
-                onClick={() => handleMobileNav(onOpenPostModal)}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
+                onClick={() => handleNavAction(onOpenPostModal)}
+                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
               >
                 <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-                <span>Post a Project</span>
+                <span className="sm:hidden">Post</span>
+                <span className="hidden sm:inline">Post a Project</span>
               </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                onClick={() => handleMobileNav(() => onOpenAuthModal('switch'))}
-                className="hidden sm:inline-flex items-center px-3 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() =>
+                  handleNavAction(() => onOpenAuthModal('switch'))
+                }
+                className="hidden sm:inline-flex items-center px-2.5 py-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Log In
               </button>
               <button
                 type="button"
-                onClick={() => handleMobileNav(() => onOpenAuthModal('create'))}
-                className="inline-flex items-center px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
+                onClick={() =>
+                  handleNavAction(() => onOpenAuthModal('create'))
+                }
+                className="inline-flex items-center px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
               >
                 Sign Up
               </button>
@@ -318,12 +333,15 @@ export function Navbar({
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
+            onClick={() => {
+              setNotifOpen(false);
+              setMobileMenuOpen((v) => !v);
+            }}
             aria-label={
               mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
             }
             aria-expanded={mobileMenuOpen}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full text-[#111827] hover:bg-[#F3F4F6] transition-colors cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? (
               <X className="w-5 h-5" aria-hidden="true" />
@@ -334,18 +352,18 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile & Tablet Drawer */}
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-[#E5E7EB] bg-white px-4 py-3 space-y-1 shadow-lg"
+          className="lg:hidden border-t border-[#E5E7EB] bg-white px-3.5 py-2.5 space-y-0.5 shadow-sm"
         >
           <button
             type="button"
-            onClick={() => handleMobileNav(() => onNavigate({ name: 'feed' }))}
+            onClick={() => handleNavAction(() => onNavigate({ name: 'feed' }))}
             className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
               isFeed
-                ? 'bg-[#4F46E5] text-white'
+                ? 'bg-[#EEF2FF] text-[#4338CA] font-semibold'
                 : 'text-[#111827] hover:bg-[#F8F9FA]'
             }`}
           >
@@ -354,11 +372,11 @@ export function Navbar({
           <button
             type="button"
             onClick={() =>
-              handleMobileNav(() => onNavigate({ name: 'reviewers' }))
+              handleNavAction(() => onNavigate({ name: 'reviewers' }))
             }
             className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
               isReviewers
-                ? 'bg-[#4F46E5] text-white'
+                ? 'bg-[#EEF2FF] text-[#4338CA] font-semibold'
                 : 'text-[#111827] hover:bg-[#F8F9FA]'
             }`}
           >
@@ -369,13 +387,13 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() =>
-                  handleMobileNav(() =>
+                  handleNavAction(() =>
                     onNavigate({ name: 'profile', userId: currentUser.id })
                   )
                 }
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                   isOwnProfile
-                    ? 'bg-[#4F46E5] text-white'
+                    ? 'bg-[#EEF2FF] text-[#4338CA] font-semibold'
                     : 'text-[#111827] hover:bg-[#F8F9FA]'
                 }`}
               >
@@ -384,11 +402,11 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() =>
-                  handleMobileNav(() => onNavigate({ name: 'settings' }))
+                  handleNavAction(() => onNavigate({ name: 'settings' }))
                 }
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                   isSettings
-                    ? 'bg-[#4F46E5] text-white'
+                    ? 'bg-[#EEF2FF] text-[#4338CA] font-semibold'
                     : 'text-[#111827] hover:bg-[#F8F9FA]'
                 }`}
               >
@@ -398,7 +416,7 @@ export function Navbar({
           ) : (
             <button
               type="button"
-              onClick={() => handleMobileNav(() => onOpenAuthModal('switch'))}
+              onClick={() => handleNavAction(() => onOpenAuthModal('switch'))}
               className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer"
             >
               Log In
@@ -406,7 +424,7 @@ export function Navbar({
           )}
           <button
             type="button"
-            onClick={() => handleMobileNav(onOpenHowItWorks)}
+            onClick={() => handleNavAction(onOpenHowItWorks)}
             className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer"
           >
             How It Works

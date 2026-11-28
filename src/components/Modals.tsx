@@ -876,7 +876,7 @@ export function PostProjectModal({
               <span className="text-sm font-medium text-[#111827]">
                 Tag Reviewers (Optional)
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 max-w-full">
                 {peerUsers.length > 0 && (
                   <select
                     aria-label="Tag a reviewer manually"
@@ -884,7 +884,7 @@ export function PostProjectModal({
                     onChange={(e) => {
                       if (e.target.value) toggleTaggedReviewer(e.target.value);
                     }}
-                    className="text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    className="max-w-full text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                   >
                     <option value="">+ Tag someone</option>
                     {peerUsers

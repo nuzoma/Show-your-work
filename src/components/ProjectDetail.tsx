@@ -542,8 +542,8 @@ export function ProjectDetail({
       {/* Split Screen: Left 60% (7 cols) / Right 40% (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* LEFT SIDE: Work Showcase, Description & Progress Updates */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB] space-y-5">
+        <div className="lg:col-span-7 min-w-0 space-y-6">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB] space-y-5 min-w-0">
             {hasImage && (
               <div className="space-y-2.5">
                 {/* Minimal Pinning Toolbar */}
@@ -634,7 +634,7 @@ export function ProjectDetail({
                           }`}
                         >
                           {num}
-                          <span className="pointer-events-none opacity-0 group-hover/pin:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-9 w-48 rounded-xl bg-[#111827] text-white text-[11px] font-sans font-normal p-2.5 shadow-lg text-left z-30">
+                          <span className="hidden sm:block pointer-events-none opacity-0 group-hover/pin:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-9 w-48 rounded-xl bg-[#111827] text-white text-[11px] font-sans font-normal p-2.5 shadow-lg text-left z-30">
                             <span className="block font-semibold">
                               {reviewer?.name || 'Reviewer'}
                             </span>
@@ -713,9 +713,9 @@ export function ProjectDetail({
               </div>
             )}
 
-            <div className="px-1">
+            <div className="px-1 min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight [text-wrap:balance]">
+                <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight [text-wrap:balance] break-words min-w-0">
                   {project.title}
                 </h1>
                 <CraftTag craft={project.craft} size="md" />
@@ -764,8 +764,8 @@ export function ProjectDetail({
                 )}
               </div>
 
-              <div className="mt-5 space-y-3">
-                <p className="text-[15px] text-[#111827]/90 leading-relaxed whitespace-pre-line">
+              <div className="mt-5 space-y-3 min-w-0">
+                <p className="text-[15px] text-[#111827]/90 leading-relaxed whitespace-pre-line break-words">
                   {project.description}
                 </p>
 
@@ -873,7 +873,7 @@ export function ProjectDetail({
                     </div>
 
                     {isCreator && (
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2.5 max-w-full">
                         <select
                           aria-label="Tag a reviewer"
                           value=""
@@ -881,7 +881,7 @@ export function ProjectDetail({
                           onChange={(e) => {
                             if (e.target.value) handleToggleProjectTag(e.target.value);
                           }}
-                          className="text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                          className="max-w-full text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                         >
                           <option value="">+ Tag reviewer</option>
                           {users
@@ -1161,7 +1161,7 @@ export function ProjectDetail({
         </div>
 
         {/* RIGHT SIDE: Pinned Question, Progressive Feedback Form & Critique Thread */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 min-w-0 space-y-5">
           {/* Top: Creator's Question Pinned Prominently */}
           <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB]">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] mb-1.5">
@@ -1524,14 +1524,14 @@ export function ProjectDetail({
 
                     {/* Critique / Comment Body with Safe Highlighted @Mentions */}
                     {fb.body && (
-                      <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line">
+                      <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line break-words">
                         {renderTextWithMentions(fb.body, users, onOpenProfile)}
                       </p>
                     )}
 
                     {/* Suggested Next Step (only for reviewer feedback) */}
                     {!isAuthorComment && fb.nextStep && (
-                      <div className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-[#111827] leading-relaxed">
+                      <div className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-[#111827] leading-relaxed break-words">
                         <span className="font-semibold">
                           Next step:{' '}
                         </span>
@@ -1562,7 +1562,7 @@ export function ProjectDetail({
                     )}
 
                     {/* Compact Footer Controls */}
-                    <div className="pt-1 flex items-center justify-between gap-3 text-xs text-[#6B7280]">
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7280]">
                       <div className="flex items-center gap-3">
                         {reviewer && reviewer.id !== currentUser?.id && (
                           <button

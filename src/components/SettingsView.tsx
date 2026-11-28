@@ -282,7 +282,7 @@ export function SettingsView({
               return (
                 <div
                   key={fb.id}
-                  className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] flex items-start justify-between gap-4"
+                  className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-[#111827]">
@@ -326,7 +326,7 @@ export function SettingsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onOpenAuthModal}
