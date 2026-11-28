@@ -56,9 +56,15 @@ export default function App() {
 
   const [view, setView] = useState<AppView>(() => parseHashView());
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState<'switch' | 'create'>('switch');
   const [showPostModal, setShowPostModal] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [seedingDemo, setSeedingDemo] = useState(false);
+
+  function openAuthModal(tab: 'switch' | 'create' = 'switch') {
+    setAuthModalTab(tab);
+    setShowAuthModal(true);
+  }
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -309,9 +315,9 @@ export default function App() {
         view={view}
         onNavigate={navigate}
         onOpenPostModal={() =>
-          currentUser ? setShowPostModal(true) : setShowAuthModal(true)
+          currentUser ? setShowPostModal(true) : openAuthModal('switch')
         }
-        onOpenAuthModal={() => setShowAuthModal(true)}
+        onOpenAuthModal={openAuthModal}
         onOpenHowItWorks={() => setShowHowItWorks(true)}
       />
 
@@ -404,6 +410,9 @@ export default function App() {
               navigate({ name: 'project', projectId })
             }
             onOpenProfile={(userId) => navigate({ name: 'profile', userId })}
+            onOpenPostModal={() =>
+              currentUser ? setShowPostModal(true) : openAuthModal('switch')
+            }
             onSeedDemoProjects={handleSeedDemoProjects}
             seedingDemo={seedingDemo}
           />
@@ -462,6 +471,7 @@ export default function App() {
         <AuthModal
           users={users}
           currentUser={currentUser}
+          initialTab={authModalTab}
           onSelectUser={(u) => selectUser(u)}
           onCreateUser={handleCreateUser}
           onSignOut={() => selectUser(null)}

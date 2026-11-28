@@ -14,6 +14,7 @@ import { CraftTag } from './CraftTag';
 interface AuthModalProps {
   users: User[];
   currentUser: User | null;
+  initialTab?: 'switch' | 'create';
   onSelectUser: (user: User) => void;
   onCreateUser: (payload: {
     name: string;
@@ -28,12 +29,13 @@ interface AuthModalProps {
 export function AuthModal({
   users,
   currentUser,
+  initialTab = 'switch',
   onSelectUser,
   onCreateUser,
   onSignOut,
   onClose,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<'switch' | 'create'>('switch');
+  const [tab, setTab] = useState<'switch' | 'create'>(initialTab);
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [primaryCraft, setPrimaryCraft] = useState<Craft>('UI/UX');

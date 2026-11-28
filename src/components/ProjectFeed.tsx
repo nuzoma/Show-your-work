@@ -11,6 +11,7 @@ interface ProjectFeedProps {
   currentUser: User | null;
   onOpenProject: (projectId: string) => void;
   onOpenProfile: (userId: string) => void;
+  onOpenPostModal: () => void;
   onSeedDemoProjects?: () => Promise<void>;
   seedingDemo?: boolean;
 }
@@ -22,6 +23,7 @@ export function ProjectFeed({
   currentUser,
   onOpenProject,
   onOpenProfile,
+  onOpenPostModal,
   onSeedDemoProjects,
   seedingDemo = false,
 }: ProjectFeedProps) {
@@ -72,15 +74,25 @@ export function ProjectFeed({
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-      {/* Studio Header & Craft Filter Toolbar */}
-      <section className="mb-8">
+      {/* Hero Section */}
+      <section className="mb-9">
         <div className="max-w-2xl">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] [text-wrap:balance]">
-            Finished work, honest critique.
+          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#111827] leading-[1.12] [text-wrap:balance]">
+            Get your work portfolio-ready.
           </h1>
-          <p className="mt-2.5 text-base text-[#6B7280] leading-relaxed">
-            Every project pins one specific question. Leave structured feedback—creators mark what actually improved their work.
+          <p className="mt-3.5 text-base sm:text-[17px] text-[#6B7280] leading-relaxed max-w-[600px]">
+            Stop posting into the void. Get structured feedback from people who actually know your craft. Give helpful feedback to earn a public reputation.
           </p>
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={onOpenPostModal}
+              className="inline-flex items-center gap-2 px-6 py-3 text-sm sm:text-base font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
+            >
+              <span>Post a Project</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -341,7 +353,7 @@ export function ProjectFeed({
                     )}
                   </div>
 
-                  {/* Bottom: Creator's Specific Question + Indigo Action Button */}
+                  {/* Bottom: Creator's Specific Question + Outlined Action Button */}
                   <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex flex-col gap-3.5 flex-1 justify-between">
                     <div className="bg-[#F8F9FA] rounded-xl px-3.5 py-3 space-y-1">
                       <div className="text-[11px] font-semibold text-[#6B7280]">
@@ -355,7 +367,11 @@ export function ProjectFeed({
                     <button
                       type="button"
                       onClick={() => onOpenProject(project.id)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-xl hover:bg-[#4338CA] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
+                      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5] ${
+                        isOwnProject && stats.unmarked > 0
+                          ? 'bg-[#EEF2FF]/60 border-[#C7D2FE] text-[#4F46E5] hover:bg-[#EEF2FF]'
+                          : 'bg-white border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] hover:bg-[#EEF2FF]/30'
+                      }`}
                     >
                       <span>
                         {isOwnProject
