@@ -20,6 +20,9 @@ export type FeedbackMark = 'helpful' | 'improved';
 export interface User {
   id: string;
   name: string;
+  email?: string;
+  emailNotifications?: boolean;
+  unlockedAchievementIds?: string[];
   role: string;
   bio: string;
   primaryCraft: Craft;
@@ -80,7 +83,7 @@ export interface Feedback {
   createdAt: string;
 }
 
-export type NotificationType = 'tagged' | 'mention';
+export type NotificationType = 'tagged' | 'mention' | 'achievement';
 
 export interface Notification {
   id: string;
@@ -122,6 +125,27 @@ export interface ReviewerSummary {
   isFoundingReviewer: boolean;
   topCraft: CraftReputation;
   byCraft: Record<Craft, CraftReputation>;
+}
+
+export type AchievementId =
+  | 'first-helpful'
+  | 'work-catalyst'
+  | 'rising-tier'
+  | 'trusted-tier'
+  | 'expert-tier'
+  | 'portfolio-mentor'
+  | 'multi-craft'
+  | 'founding';
+
+export type AchievementTone = 'sky' | 'emerald' | 'purple' | 'gold' | 'indigo';
+
+export interface ReviewerAchievement {
+  id: AchievementId;
+  title: string;
+  description: string;
+  tone: AchievementTone;
+  unlocked: boolean;
+  progressLabel?: string;
 }
 
 export const CRAFT_THEME: Record<

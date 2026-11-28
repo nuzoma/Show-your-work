@@ -21,6 +21,7 @@ interface AuthModalProps {
   onSelectUser: (user: User) => void;
   onCreateUser: (payload: {
     name: string;
+    email?: string;
     role: string;
     bio: string;
     primaryCraft: Craft;
@@ -40,6 +41,7 @@ export function AuthModal({
 }: AuthModalProps) {
   const [tab, setTab] = useState<'switch' | 'create'>(initialTab);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [role, setRole] = useState('');
   const [primaryCraft, setPrimaryCraft] = useState<Craft>('UI/UX');
   const [bio, setBio] = useState('');
@@ -55,7 +57,13 @@ export function AuthModal({
     setSubmitting(true);
     setError('');
     try {
-      await onCreateUser({ name, role, bio, primaryCraft });
+      await onCreateUser({
+        name,
+        email: email.trim() || undefined,
+        role,
+        bio,
+        primaryCraft,
+      });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -194,22 +202,41 @@ export function AuthModal({
             </div>
           ) : (
             <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="auth-name"
-                  className="block text-sm font-medium text-[#111827] mb-1"
-                >
-                  Full Name
-                </label>
-                <input
-                  id="auth-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Jordan Park"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  required
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="auth-name"
+                    className="block text-sm font-medium text-[#111827] mb-1"
+                  >
+                    Full Name
+                  </label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g., Jordan Park"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="auth-email"
+                    className="block text-sm font-medium text-[#111827] mb-1"
+                  >
+                    Email (for achievements)
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@domain.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

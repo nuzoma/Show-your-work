@@ -5,6 +5,7 @@ import {
   Feedback,
   Project,
   ReputationLevel,
+  ReviewerAchievement,
   ReviewerSummary,
 } from '../types';
 
@@ -188,4 +189,94 @@ export function getRecognitionStatement(
     subline: 'Reputation is earned strictly when creators mark reviews helpful.',
   };
 }
+
+export function computeReviewerAchievements(
+  summary: ReviewerSummary
+): ReviewerAchievement[] {
+  const craftList = Object.values(summary.byCraft);
+  const earnedCrafts = craftList.filter(
+    (c) => c.helpfulCount + c.improvedCount > 0
+  ).length;
+  const hasRising = craftList.some(
+    (c) => c.level === 'Rising' || c.level === 'Trusted' || c.level === 'Expert'
+  );
+  const hasTrusted = craftList.some(
+    (c) => c.level === 'Trusted' || c.level === 'Expert'
+  );
+  const hasExpert = craftList.some((c) => c.level === 'Expert');
+
+  return [
+    {
+      id: 'first-helpful',
+      title: 'First Helpful Mark',
+      description: 'Had a review marked helpful by a creator.',
+      tone: 'sky',
+      unlocked: summary.totalMarkedCount >= 1,
+      progressLabel:
+        summary.totalMarkedCount >= 1
+          ? undefined
+          : `${summary.totalMarkedCount} / 1 mark`,
+    },
+    {
+      id: 'work-catalyst',
+      title: 'Work Catalyst',
+      description: 'Review marked as “Improved My Work” (+2 pts).',
+      tone: 'emerald',
+      unlocked: summary.improvedCount >= 1,
+      progressLabel:
+        summary.improvedCount >= 1
+          ? undefined
+          : `${summary.improvedCount} / 1 improved`,
+    },
+    {
+      id: 'rising-tier',
+      title: 'Rising Reviewer',
+      description: 'Reached Rising tier in any craft (2+ pts, 2 creators).',
+      tone: 'sky',
+      unlocked: hasRising,
+    },
+    {
+      id: 'trusted-tier',
+      title: 'Trusted Reviewer',
+      description: 'Reached Trusted tier in any craft (5+ pts, 2 creators).',
+      tone: 'purple',
+      unlocked: hasTrusted,
+    },
+    {
+      id: 'expert-tier',
+      title: 'Expert Reviewer',
+      description: 'Reached Expert tier in any craft (15+ pts, 2 creators).',
+      tone: 'gold',
+      unlocked: hasExpert,
+    },
+    {
+      id: 'portfolio-mentor',
+      title: 'Portfolio Mentor',
+      description: 'Helped 3 or more creators improve their projects.',
+      tone: 'emerald',
+      unlocked: summary.uniqueCreatorsHelped >= 3,
+      progressLabel:
+        summary.uniqueCreatorsHelped >= 3
+          ? undefined
+          : `${summary.uniqueCreatorsHelped} / 3 people`,
+    },
+    {
+      id: 'multi-craft',
+      title: 'Cross-Craft Eye',
+      description: 'Earned marked reviews across 2+ craft disciplines.',
+      tone: 'indigo',
+      unlocked: earnedCrafts >= 2,
+      progressLabel:
+        earnedCrafts >= 2 ? undefined : `${earnedCrafts} / 2 crafts`,
+    },
+    {
+      id: 'founding',
+      title: 'Founding Reviewer',
+      description: 'Contributed structured critique during early launch.',
+      tone: 'gold',
+      unlocked: summary.isFoundingReviewer,
+    },
+  ];
+}
+
 

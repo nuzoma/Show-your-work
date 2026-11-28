@@ -142,6 +142,7 @@ export default function App() {
 
   async function handleCreateUser(payload: {
     name: string;
+    email?: string;
     role: string;
     bio: string;
     primaryCraft: Craft;
@@ -302,6 +303,8 @@ export default function App() {
 
   async function handleSaveProfile(payload: {
     name: string;
+    email: string;
+    emailNotifications: boolean;
     role: string;
     bio: string;
     primaryCraft: Craft;

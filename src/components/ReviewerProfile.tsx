@@ -1,12 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Check, Share2, Sparkles } from 'lucide-react';
 import {
+  ArrowLeft,
+  ArrowUpRight,
+  Award,
+  Check,
+  Compass,
+  Lock,
+  Share2,
+  Sparkles,
+  Users,
+} from 'lucide-react';
+import {
+  AchievementId,
+  AchievementTone,
   CRAFTS,
   Feedback,
   Project,
   User,
 } from '../types';
 import {
+  computeReviewerAchievements,
   computeReviewerSummary,
   formatShortDate,
   getRecognitionStatement,
@@ -25,6 +38,53 @@ interface ReviewerProfileProps {
   onOpenSettings: () => void;
 }
 
+const ACHIEVEMENT_TONE_CLASSES: Record<
+  AchievementTone,
+  { surface: string; badgeBg: string; badgeText: string }
+> = {
+  sky: {
+    surface: 'bg-[#F0F9FF]',
+    badgeBg: 'bg-[#E0F2FE]',
+    badgeText: 'text-[#0369A1]',
+  },
+  emerald: {
+    surface: 'bg-[#F0FDF4]',
+    badgeBg: 'bg-[#DCFCE7]',
+    badgeText: 'text-[#15803D]',
+  },
+  purple: {
+    surface: 'bg-[#FAF5FF]',
+    badgeBg: 'bg-[#F3E8FF]',
+    badgeText: 'text-[#7E22CE]',
+  },
+  gold: {
+    surface: 'bg-[#FFFBEB]',
+    badgeBg: 'bg-[#FEF3C7]',
+    badgeText: 'text-[#B45309]',
+  },
+  indigo: {
+    surface: 'bg-[#F5F7FF]',
+    badgeBg: 'bg-[#EEF2FF]',
+    badgeText: 'text-[#4338CA]',
+  },
+};
+
+function AchievementIcon({ id, className }: { id: AchievementId; className?: string }) {
+  switch (id) {
+    case 'first-helpful':
+      return <Check className={className} aria-hidden="true" />;
+    case 'work-catalyst':
+    case 'founding':
+      return <Sparkles className={className} aria-hidden="true" />;
+    case 'portfolio-mentor':
+      return <Users className={className} aria-hidden="true" />;
+    case 'multi-craft':
+      return <Compass className={className} aria-hidden="true" />;
+    default:
+      return <Award className={className} aria-hidden="true" />;
+  }
+}
+
 export function ReviewerProfile({
   user,
   projects,
@@ -34,13 +94,40 @@ export function ReviewerProfile({
   onOpenProject,
   onOpenSettings,
 }: ReviewerProfileProps) {
+  const [activeTab, setActiveTab] = useState<'critique' | 'projects'>('critique');
   const [timelineFilter, setTimelineFilter] = useState<'all' | 'improved'>('all');
+  const [showAllAchievements, setShowAllAchievements] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const isOwnProfile = currentUserId === user.id;
 
   const summary = useMemo(
     () => computeReviewerSummary(user.id, user.primaryCraft, projects, feedback),
     [user, projects, feedback]
+  );
+
+  const achievements = useMemo(
+    () => computeReviewerAchievements(summary),
+    [summary]
+  );
+
+  const unlockedCount = useMemo(
+    () => achievements.filter((a) => a.unlocked).length,
+    [achievements]
+  );
+
+  const displayedAchievements = useMemo(() => {
+    const sorted = [...achievements].sort(
+      (a, b) => Number(b.unlocked) - Number(a.unlocked)
+    );
+    return showAllAchievements ? sorted : sorted.slice(0, 6);
+  }, [achievements, showAllAchievements]);
+
+  const activeCrafts = useMemo(
+    () =>
+      CRAFTS.map((craft) => summary.byCraft[craft]).filter(
+        (rep) => rep.points > 0 || rep.craft === user.primaryCraft
+      ),
+    [summary, user.primaryCraft]
   );
 
   const recognition = useMemo(
@@ -80,7 +167,7 @@ export function ReviewerProfile({
   );
 
   return (
-    <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -113,9 +200,9 @@ export function ReviewerProfile({
         </div>
       </div>
 
-      {/* Top Credential Card */}
+      {/* Unified Credential & Impact Card */}
       <section className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]">
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-5">
           <div className="flex items-start gap-4 min-w-0">
             <span
               className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
@@ -131,7 +218,7 @@ export function ReviewerProfile({
                 {user.name}
               </h1>
               <p className="text-sm text-[#6B7280] mt-0.5 break-words">
-                {user.role} · Primary craft {user.primaryCraft}
+                {user.role} · {user.primaryCraft}
               </p>
               <p className="mt-3 text-[15px] text-[#374151] leading-relaxed max-w-2xl break-words">
                 {user.bio}
@@ -139,7 +226,7 @@ export function ReviewerProfile({
             </div>
           </div>
 
-          <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
+          <div className="flex flex-wrap items-center md:flex-col md:items-end gap-2 shrink-0">
             <LevelBadge
               level={summary.topCraft.level}
               craft={summary.topCraft.craft}
@@ -156,228 +243,287 @@ export function ReviewerProfile({
           </p>
         </div>
 
-        {/* Middle: 4-Column Verifiable Stats Strip */}
+        {/* 4-Column Verifiable Stats Strip */}
         <div className="mt-5 pt-5 border-t border-[#E5E7EB] grid grid-cols-2 sm:grid-cols-4 gap-5">
           <div>
-            <div className="text-xs font-medium text-[#6B7280]">
-              Total Points
-            </div>
-            <div className="mt-1 text-2xl sm:text-3xl font-bold text-[#111827] font-mono tabular-nums">
+            <div className="text-xs font-medium text-[#6B7280]">Total Points</div>
+            <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
               {summary.totalPoints}
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-[#6B7280]">
-              Reviews Marked Helpful
-            </div>
-            <div className="mt-1 text-2xl sm:text-3xl font-bold text-[#111827] font-mono tabular-nums">
+            <div className="text-xs font-medium text-[#6B7280]">Marked Helpful</div>
+            <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
               {summary.totalMarkedCount}
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-[#6B7280]">
-              Improved Work Marks
-            </div>
-            <div className="mt-1 text-2xl sm:text-3xl font-bold text-[#10B981] font-mono tabular-nums">
+            <div className="text-xs font-medium text-[#6B7280]">Improved Work</div>
+            <div className="mt-1 text-2xl font-bold text-[#10B981] font-mono tabular-nums">
               {summary.improvedCount}
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-[#6B7280]">
-              Creators Helped
-            </div>
-            <div className="mt-1 text-2xl sm:text-3xl font-bold text-[#111827] font-mono tabular-nums">
+            <div className="text-xs font-medium text-[#6B7280]">People Helped</div>
+            <div className="mt-1 text-2xl font-bold text-[#111827] font-mono tabular-nums">
               {summary.uniqueCreatorsHelped}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Per-Craft Reputation Breakdown */}
-      <section className="space-y-3.5">
-        <div>
-          <h2 className="text-lg font-bold text-[#111827] tracking-tight">
-            Reputation by Craft
-          </h2>
-          <p className="text-sm text-[#6B7280]">
-            Points stay specific to each craft and require marks from at least 2 creators.
-          </p>
+      {/* Minimal, Neatly Placed Achievements & Badges Section */}
+      <section className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E5E7EB] space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-[#111827] tracking-tight">
+              Achievements &amp; Badges
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B7280]">
+              Unlocked automatically when creators mark your feedback helpful—with email alerts enabled in Settings.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 text-xs">
+            <span className="font-semibold text-[#111827] tabular-nums">
+              {unlockedCount} of {achievements.length} earned
+            </span>
+            {achievements.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllAchievements((v) => !v)}
+                className="font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+              >
+                {showAllAchievements ? 'Show fewer' : 'View all'}
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {CRAFTS.map((craft) => {
-            const rep = summary.byCraft[craft];
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {displayedAchievements.map((ach) => {
+            const palette = ACHIEVEMENT_TONE_CLASSES[ach.tone];
             return (
               <div
-                key={craft}
-                className="bg-white rounded-2xl p-4 border border-[#E5E7EB] flex flex-col justify-between gap-3"
+                key={ach.id}
+                className={`rounded-xl p-3.5 transition-colors flex items-start gap-3 ${
+                  ach.unlocked ? palette.surface : 'bg-[#F8F9FA] opacity-70'
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <CraftTag craft={craft} />
-                  <LevelBadge level={rep.level} />
-                </div>
-
-                <div className="flex items-baseline justify-between pt-1">
-                  <div>
-                    <span className="text-2xl font-bold text-[#111827] font-mono tabular-nums">
-                      {rep.points}
-                    </span>
-                    <span className="text-xs text-[#6B7280] ml-1">pts</span>
-                  </div>
-                  <span className="text-xs text-[#6B7280] tabular-nums">
-                    {rep.uniqueCreators}{' '}
-                    {rep.uniqueCreators === 1 ? 'creator' : 'creators'}
-                  </span>
-                </div>
-
-                <div className="pt-2.5 border-t border-[#E5E7EB] text-xs text-[#6B7280]">
-                  {rep.nextLevel ? (
-                    <span className="tabular-nums">
-                      Next ({rep.nextLevel}):{' '}
-                      {rep.pointsNeeded > 0
-                        ? `${rep.pointsNeeded} more pt${rep.pointsNeeded === 1 ? '' : 's'}`
-                        : 'Points met'}
-                      {rep.creatorsNeeded > 0
-                        ? ` · ${rep.creatorsNeeded} more creator${rep.creatorsNeeded === 1 ? '' : 's'}`
-                        : ''}
-                    </span>
+                <span
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                    ach.unlocked
+                      ? `${palette.badgeBg} ${palette.badgeText}`
+                      : 'bg-[#E5E7EB] text-[#6B7280]'
+                  }`}
+                >
+                  {ach.unlocked ? (
+                    <AchievementIcon id={ach.id} className="w-4 h-4" />
                   ) : (
-                    <span className="font-medium text-[#15803D]">Highest craft tier earned</span>
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs font-semibold truncate ${
+                        ach.unlocked ? 'text-[#111827]' : 'text-[#4B5563]'
+                      }`}
+                    >
+                      {ach.title}
+                    </span>
+                    <span
+                      className={`text-[11px] font-medium shrink-0 tabular-nums ${
+                        ach.unlocked ? palette.badgeText : 'text-[#6B7280]'
+                      }`}
+                    >
+                      {ach.unlocked ? 'Earned' : ach.progressLabel || 'Locked'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                    {ach.description}
+                  </p>
                 </div>
               </div>
             );
           })}
         </div>
+
+        {/* Compact Active Craft Standings */}
+        <div className="pt-4 border-t border-[#E5E7EB] space-y-2.5">
+          <div className="text-xs font-semibold text-[#6B7280]">
+            Craft Standings
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            {activeCrafts.map((rep) => (
+              <div
+                key={rep.craft}
+                className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-[#F8F9FA] px-3 py-2 text-xs"
+              >
+                <CraftTag craft={rep.craft} />
+                <LevelBadge level={rep.level} />
+                <span className="font-mono font-semibold text-[#111827] tabular-nums">
+                  {rep.points} pts
+                </span>
+                {rep.nextLevel && (
+                  <span className="text-[#6B7280] tabular-nums">
+                    · {rep.pointsNeeded > 0 ? `${rep.pointsNeeded} pts to ${rep.nextLevel}` : `${rep.creatorsNeeded} more creator`}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
-      {/* Bottom: Verified Feedback Timeline */}
+      {/* Clean Tabbed History: Verified Critique | Posted Projects */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-[#111827] tracking-tight">
-              Verified Critique Timeline
-            </h2>
-            <p className="text-sm text-[#6B7280]">
-              Reviews marked by creators as genuinely useful.
-            </p>
-          </div>
-
           <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] self-start max-w-full overflow-x-auto">
             <button
               type="button"
-              onClick={() => setTimelineFilter('all')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                timelineFilter === 'all'
+              onClick={() => setActiveTab('critique')}
+              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                activeTab === 'critique'
                   ? 'bg-[#4F46E5] text-white'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
-              All Marked ({summary.totalMarkedCount})
+              Verified Critique ({summary.totalMarkedCount})
             </button>
             <button
               type="button"
-              onClick={() => setTimelineFilter('improved')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                timelineFilter === 'improved'
+              onClick={() => setActiveTab('projects')}
+              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                activeTab === 'projects'
                   ? 'bg-[#4F46E5] text-white'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
-              Improved My Work ({summary.improvedCount})
+              Posted Projects ({userProjects.length})
             </button>
           </div>
+
+          {activeTab === 'critique' && (
+            <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-[#E5E7EB] self-start max-w-full overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => setTimelineFilter('all')}
+                className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  timelineFilter === 'all'
+                    ? 'bg-[#F3F4F6] text-[#111827] font-semibold'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
+              >
+                All Marked ({summary.totalMarkedCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimelineFilter('improved')}
+                className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  timelineFilter === 'improved'
+                    ? 'bg-[#DCFCE7] text-[#15803D] font-semibold'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
+              >
+                Improved My Work ({summary.improvedCount})
+              </button>
+            </div>
+          )}
         </div>
 
-        {markedReviews.length === 0 ? (
+        {activeTab === 'critique' ? (
+          markedReviews.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 text-center border border-[#E5E7EB]">
+              <p className="text-sm font-medium text-[#111827]">
+                No marked feedback in this filter yet
+              </p>
+              <p className="text-xs text-[#6B7280] mt-1">
+                Leave actionable critique on projects—creators award points when it helps them improve.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {markedReviews.map((item) => {
+                const project = projectMap.get(item.projectId);
+                if (!project) return null;
+                const isImproved = item.mark === 'improved';
+
+                return (
+                  <article
+                    key={item.id}
+                    className={`bg-white rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                      isImproved
+                        ? 'border-[#10B981]/45'
+                        : 'border-[#E5E7EB]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center flex-wrap gap-2">
+                        {isImproved ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#10B981] text-white">
+                            <Sparkles className="w-3 h-3" aria-hidden="true" />
+                            <span>Improved My Work · +2 pts</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white text-[#374151] border border-[#D1D5DB]">
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            <span>Was Helpful · +1 pt</span>
+                          </span>
+                        )}
+                        <CraftTag craft={item.craft} />
+                      </div>
+
+                      <span className="text-xs text-[#6B7280] tabular-nums">
+                        {formatShortDate(item.markedAt || item.createdAt)}
+                      </span>
+                    </div>
+
+                    <p className="text-sm text-[#111827] leading-relaxed break-words">
+                      “{item.body}”
+                    </p>
+
+                    {item.nextStep && (
+                      <p className="text-xs text-[#6B7280] bg-[#F8F9FA] rounded-lg px-3 py-2 break-words">
+                        <span className="font-semibold text-[#111827]">
+                          Next step:{' '}
+                        </span>
+                        {item.nextStep}
+                      </p>
+                    )}
+
+                    <div className="pt-1 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => onOpenProject(project.id)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
+                      >
+                        <span>{project.title}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
+        ) : userProjects.length === 0 ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-[#E5E7EB]">
             <p className="text-sm font-medium text-[#111827]">
-              No marked feedback in this filter yet
+              No posted projects yet
             </p>
             <p className="text-xs text-[#6B7280] mt-1">
-              Leave actionable critique on projects—creators award points when it helps them improve.
+              Projects shared for critique appear here.
             </p>
           </div>
         ) : (
-          <div className="space-y-3.5">
-            {markedReviews.map((item) => {
-              const project = projectMap.get(item.projectId);
-              if (!project) return null;
-              const isImproved = item.mark === 'improved';
-
-              return (
-                <article
-                  key={item.id}
-                  className={`bg-white rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isImproved
-                      ? 'border-[#10B981]/45'
-                      : 'border-[#E5E7EB]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center flex-wrap gap-2">
-                      {isImproved ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#10B981] text-white">
-                          <Sparkles className="w-3 h-3" aria-hidden="true" />
-                          <span>Improved My Work · +2 pts</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white text-[#374151] border border-[#D1D5DB]">
-                          <Check className="w-3 h-3" aria-hidden="true" />
-                          <span>Was Helpful · +1 pt</span>
-                        </span>
-                      )}
-                      <CraftTag craft={item.craft} />
-                    </div>
-
-                    <span className="text-xs text-[#6B7280] tabular-nums">
-                      {formatShortDate(item.markedAt || item.createdAt)}
-                    </span>
-                  </div>
-
-                  <p className="text-sm text-[#111827] leading-relaxed break-words">
-                    “{item.body}”
-                  </p>
-
-                  {item.nextStep && (
-                    <p className="text-xs text-[#6B7280] bg-[#F8F9FA] rounded-lg px-3 py-2">
-                      <span className="font-semibold text-[#111827]">
-                        Next step:{' '}
-                      </span>
-                      {item.nextStep}
-                    </p>
-                  )}
-
-                  <div className="pt-1 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => onOpenProject(project.id)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
-                    >
-                      <span>{project.title}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Projects Posted by This Person */}
-      {userProjects.length > 0 && (
-        <section className="space-y-3 pt-2">
-          <h2 className="text-lg font-bold text-[#111827] tracking-tight">
-            Posted Projects ({userProjects.length})
-          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {userProjects.map((proj) => (
               <button
                 key={proj.id}
                 type="button"
                 onClick={() => onOpenProject(proj.id)}
-                className="text-left bg-white rounded-2xl p-3 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer"
+                className="min-w-0 text-left bg-white rounded-2xl p-3 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer"
               >
                 <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#F8F9FA] border border-[#E5E7EB] mb-3">
                   {proj.imageUrl ? (
@@ -406,8 +552,9 @@ export function ReviewerProfile({
               </button>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
+
       {showShareModal && (
         <ShareRecognitionModal
           user={user}

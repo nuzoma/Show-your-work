@@ -1,4 +1,8 @@
 import { Feedback, Notification, Project, User } from '../src/types';
+import {
+  computeReviewerAchievements,
+  computeReviewerSummary,
+} from '../src/utils/reputation';
 
 export interface StoreData {
   users: User[];
@@ -12,6 +16,8 @@ export function createSeedData(): StoreData {
     {
       id: 'user-julian',
       name: 'Julian Vance',
+      email: 'julian@showyourwork.demo',
+      emailNotifications: true,
       role: 'Staff Product Designer',
       bio: 'Design systems & conversion flows. I focus on visual hierarchy, clear CTAs, and removing friction from checkout and onboarding.',
       primaryCraft: 'UI/UX',
@@ -23,6 +29,8 @@ export function createSeedData(): StoreData {
     {
       id: 'user-maya',
       name: 'Maya Lin',
+      email: 'maya@showyourwork.demo',
+      emailNotifications: true,
       role: 'Product Designer',
       bio: 'Designing calm consumer tools and SaaS onboarding experiences. Always looking for honest critique on spacing and copy.',
       primaryCraft: 'UI/UX',
@@ -34,6 +42,8 @@ export function createSeedData(): StoreData {
     {
       id: 'user-elena',
       name: 'Elena Rostova',
+      email: 'elena@showyourwork.demo',
+      emailNotifications: true,
       role: 'Lead UX Writer',
       bio: 'Obsessed with voice, tone, and microcopy that earns user trust without sounding robotic.',
       primaryCraft: 'Product Writing',
@@ -45,6 +55,8 @@ export function createSeedData(): StoreData {
     {
       id: 'user-marcus',
       name: 'Marcus Chen',
+      email: 'marcus@showyourwork.demo',
+      emailNotifications: true,
       role: 'Frontend Architect',
       bio: 'Building fast, accessible data visualization interfaces and crisp design-engineered web apps.',
       primaryCraft: 'Frontend Dev',
@@ -56,6 +68,8 @@ export function createSeedData(): StoreData {
     {
       id: 'user-priya',
       name: 'Priya Nair',
+      email: 'priya@showyourwork.demo',
+      emailNotifications: true,
       role: 'Brand & Packaging Director',
       bio: 'Crafting tactile print identities, packaging systems, and warm editorial typography.',
       primaryCraft: 'Brand Design',
@@ -427,6 +441,18 @@ export function createSeedData(): StoreData {
       createdAt: '2026-11-27T21:35:00Z',
     },
   ];
+
+  for (const user of users) {
+    const summary = computeReviewerSummary(
+      user.id,
+      user.primaryCraft,
+      projects,
+      feedback
+    );
+    user.unlockedAchievementIds = computeReviewerAchievements(summary)
+      .filter((a) => a.unlocked)
+      .map((a) => a.id);
+  }
 
   return { users, projects, feedback, notifications };
 }

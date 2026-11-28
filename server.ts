@@ -9,6 +9,7 @@ import {
   createSeedData,
   StoreData,
 } from './server/seed';
+import { sendAchievementEmail } from './server/mailer';
 import {
   CRAFTS,
   Craft,
@@ -19,7 +20,14 @@ import {
   ReviewerSuggestion,
   User,
 } from './src/types';
-import { computeReviewerSummary } from './src/utils/reputation';
+import {
+  computeReviewerAchievements,
+  computeReviewerSummary,
+} from './src/utils/reputation';
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -113,8 +121,9 @@ async function startServer() {
   });
 
   app.post('/api/auth/register', (req, res) => {
-    const { name, role, bio, primaryCraft } = req.body as {
+    const { name, email, role, bio, primaryCraft } = req.body as {
       name?: string;
+      email?: string;
       role?: string;
       bio?: string;
       primaryCraft?: Craft;
@@ -122,6 +131,12 @@ async function startServer() {
 
     if (!name || !name.trim()) {
       res.status(400).json({ error: 'Name is required.' });
+      return;
+    }
+
+    const cleanEmail = (email || '').trim().toLowerCase().slice(0, 120);
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
       return;
     }
 
@@ -143,6 +158,9 @@ async function startServer() {
     const newUser: User = {
       id: `user-${Date.now().toString(36)}`,
       name: cleanName,
+      email: cleanEmail || undefined,
+      emailNotifications: true,
+      unlockedAchievementIds: [],
       role: (role || 'Creator & Reviewer').trim().slice(0, 60),
       bio: (
         bio || 'Sharing finished work and giving thoughtful, actionable critique.'
@@ -163,8 +181,19 @@ async function startServer() {
 
   app.patch('/api/users/:id', (req, res) => {
     const { id } = req.params;
-    const { name, role, bio, primaryCraft, avatarBg, avatarText } = req.body as {
+    const {
+      name,
+      email,
+      emailNotifications,
+      role,
+      bio,
+      primaryCraft,
+      avatarBg,
+      avatarText,
+    } = req.body as {
       name?: string;
+      email?: string;
+      emailNotifications?: boolean;
       role?: string;
       bio?: string;
       primaryCraft?: Craft;
@@ -187,6 +216,17 @@ async function startServer() {
       }
       user.name = trimmed.slice(0, 60);
       user.avatarInitials = getInitials(user.name);
+    }
+    if (email !== undefined) {
+      const cleanEmail = email.trim().toLowerCase().slice(0, 120);
+      if (cleanEmail && !isValidEmail(cleanEmail)) {
+        res.status(400).json({ error: 'Please enter a valid email address.' });
+        return;
+      }
+      user.email = cleanEmail || undefined;
+    }
+    if (emailNotifications !== undefined) {
+      user.emailNotifications = Boolean(emailNotifications);
     }
     if (role !== undefined) {
       user.role = role.trim().slice(0, 60) || 'Creator & Reviewer';
@@ -539,7 +579,7 @@ async function startServer() {
     res.status(201).json({ feedback: newFeedback });
   });
 
-  app.patch('/api/feedback/:id/mark', (req, res) => {
+  app.patch('/api/feedback/:id/mark', async (req, res) => {
     const { id } = req.params;
     const { actorId, mark } = req.body as {
       actorId?: string;
@@ -569,6 +609,27 @@ async function startServer() {
       return;
     }
 
+    const reviewer = store.users.find((u) => u.id === fb.reviewerId);
+    // Capture baseline unlocked achievements before applying the new mark
+    let previouslyUnlocked: Set<string> | null = null;
+    if (reviewer) {
+      if (Array.isArray(reviewer.unlockedAchievementIds)) {
+        previouslyUnlocked = new Set(reviewer.unlockedAchievementIds);
+      } else {
+        const prevSummary = computeReviewerSummary(
+          reviewer.id,
+          reviewer.primaryCraft,
+          store.projects,
+          store.feedback
+        );
+        previouslyUnlocked = new Set(
+          computeReviewerAchievements(prevSummary)
+            .filter((a) => a.unlocked)
+            .map((a) => a.id)
+        );
+      }
+    }
+
     if (mark === null) {
       fb.mark = null;
       delete fb.markedAt;
@@ -576,8 +637,61 @@ async function startServer() {
       fb.mark = mark;
       fb.markedAt = new Date().toISOString();
     }
+
+    const unlockedNow: string[] = [];
+    if (mark !== null && reviewer && previouslyUnlocked) {
+      const nextSummary = computeReviewerSummary(
+        reviewer.id,
+        reviewer.primaryCraft,
+        store.projects,
+        store.feedback
+      );
+      const nextAchievements = computeReviewerAchievements(nextSummary);
+      const newlyUnlocked = nextAchievements.filter(
+        (a) => a.unlocked && !previouslyUnlocked.has(a.id)
+      );
+
+      if (newlyUnlocked.length > 0) {
+        reviewer.unlockedAchievementIds = Array.from(
+          new Set([
+            ...previouslyUnlocked,
+            ...newlyUnlocked.map((a) => a.id),
+          ])
+        );
+        const actor = store.users.find((u) => u.id === actorId);
+        const nowIso = new Date().toISOString();
+
+        for (const ach of newlyUnlocked) {
+          unlockedNow.push(ach.title);
+          const notif: Notification = {
+            id: `notif-${Date.now().toString(36)}-${Math.random()
+              .toString(36)
+              .slice(2, 6)}`,
+            recipientId: reviewer.id,
+            actorId: project.authorId,
+            type: 'achievement',
+            projectId: project.id,
+            feedbackId: fb.id,
+            message: `Achievement unlocked: “${ach.title}” — ${
+              actor?.name || 'A creator'
+            } marked your review on “${project.title}”.`,
+            read: false,
+            createdAt: nowIso,
+          };
+          store.notifications.unshift(notif);
+
+          await sendAchievementEmail({
+            recipient: reviewer,
+            achievement: ach,
+            summary: nextSummary,
+            projectTitle: project.title,
+          });
+        }
+      }
+    }
+
     saveStore(store);
-    res.json({ feedback: fb });
+    res.json({ feedback: fb, unlockedAchievements: unlockedNow });
   });
 
   app.patch('/api/feedback/:id/hide', (req, res) => {

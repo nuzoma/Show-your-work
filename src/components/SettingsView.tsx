@@ -17,6 +17,8 @@ interface SettingsViewProps {
   users: User[];
   onSaveProfile: (payload: {
     name: string;
+    email: string;
+    emailNotifications: boolean;
     role: string;
     bio: string;
     primaryCraft: Craft;
@@ -43,6 +45,10 @@ export function SettingsView({
   onOpenProject,
 }: SettingsViewProps) {
   const [name, setName] = useState(currentUser.name);
+  const [email, setEmail] = useState(currentUser.email || '');
+  const [emailNotifications, setEmailNotifications] = useState(
+    currentUser.emailNotifications !== false
+  );
   const [role, setRole] = useState(currentUser.role);
   const [bio, setBio] = useState(currentUser.bio);
   const [primaryCraft, setPrimaryCraft] = useState<Craft>(currentUser.primaryCraft);
@@ -54,6 +60,8 @@ export function SettingsView({
 
   useEffect(() => {
     setName(currentUser.name);
+    setEmail(currentUser.email || '');
+    setEmailNotifications(currentUser.emailNotifications !== false);
     setRole(currentUser.role);
     setBio(currentUser.bio);
     setPrimaryCraft(currentUser.primaryCraft);
@@ -82,6 +90,8 @@ export function SettingsView({
     try {
       await onSaveProfile({
         name: name.trim(),
+        email: email.trim(),
+        emailNotifications,
         role: role.trim(),
         bio: bio.trim(),
         primaryCraft,
@@ -199,26 +209,57 @@ export function SettingsView({
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="settings-craft"
-            className="block text-sm font-medium text-[#111827] mb-1"
-          >
-            Primary Craft
-          </label>
-          <select
-            id="settings-craft"
-            value={primaryCraft}
-            onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
-            className="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-          >
-            {CRAFTS.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="settings-email"
+              className="block text-sm font-medium text-[#111827] mb-1"
+            >
+              Email for Achievement Alerts
+            </label>
+            <input
+              id="settings-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@domain.com"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-craft"
+              className="block text-sm font-medium text-[#111827] mb-1"
+            >
+              Primary Craft
+            </label>
+            <select
+              id="settings-craft"
+              value={primaryCraft}
+              onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+            >
+              {CRAFTS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        <label className="flex items-start gap-2.5 text-sm text-[#374151] cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={emailNotifications}
+            onChange={(e) => setEmailNotifications(e.target.checked)}
+            className="mt-0.5 w-4 h-4 rounded border-[#D1D5DB] text-[#4F46E5] focus:ring-[#4F46E5]"
+          />
+          <span>
+            Send me an email when I unlock a new reviewer achievement or tier badge.
+          </span>
+        </label>
 
         <div>
           <label
