@@ -82,24 +82,26 @@ export function ProjectFeed({
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Hero Section */}
       <section className="mb-10">
-        <div className="max-w-2xl">
-          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#111827] leading-[1.12] [text-wrap:balance]">
-            Get your work portfolio-ready.
-          </h1>
-          <p className="mt-3.5 text-base sm:text-[17px] text-[#6B7280] leading-relaxed max-w-[600px]">
-            Stop posting into the void. Get structured feedback from people who actually know your craft. Give helpful feedback to earn a public reputation.
-          </p>
-          <div className="mt-6">
-            <button
-              type="button"
-              onClick={onOpenPostModal}
-              className="inline-flex items-center gap-2 px-6 py-3 text-sm sm:text-base font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
-            >
-              <span>Post a Project</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+        {!currentUser && (
+          <div className="max-w-2xl">
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#111827] leading-[1.12] [text-balance]">
+              Get your work portfolio-ready.
+            </h1>
+            <p className="mt-3.5 text-base sm:text-[17px] text-[#6B7280] leading-relaxed max-w-150">
+              Stop posting into the void. Get structured feedback from people who actually know your craft. Give helpful feedback to earn a public reputation.
+            </p>
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={onOpenPostModal}
+                className="inline-flex items-center gap-2 px-6 py-3 text-sm sm:text-base font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
+              >
+                <span>Post a Project</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="mt-9 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 min-w-0">
           <div
@@ -251,7 +253,7 @@ export function ProjectFeed({
                 <button
                   type="button"
                   onClick={() => onOpenProject(project.id)}
-                  className={`group relative block w-full aspect-[4/3] rounded-xl overflow-hidden ${theme.cardTint} text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]`}
+                  className={`group relative block w-full aspect-4/3 rounded-xl overflow-hidden ${theme.cardTint} text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]`}
                 >
                   {hasImage ? (
                     <img
@@ -274,12 +276,12 @@ export function ProjectFeed({
                           <span>Code Snippet</span>
                         </span>
                         {project.liveUrl && (
-                          <span className="truncate max-w-[140px]">
+                          <span className="truncate max-w-35">
                             {project.liveUrl.replace(/^https?:\/\//, '')}
                           </span>
                         )}
                       </div>
-                      <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 overflow-hidden line-clamp-6 whitespace-pre-wrap break-words">
+                      <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 overflow-hidden line-clamp-6 whitespace-pre-wrap wrap-break-word">
                         {project.codeSnippet || project.description}
                       </pre>
                     </div>
@@ -306,7 +308,7 @@ export function ProjectFeed({
                 {/* Middle: Title, Craft Tag & Minimal Metadata */}
                 <div className="pt-4 flex-1 flex flex-col min-w-0">
                   <div className="flex items-start justify-between gap-2.5 min-w-0">
-                    <h2 className="min-w-0 text-[16px] font-semibold text-[#111827] leading-snug line-clamp-2 break-words">
+                    <h2 className="min-w-0 text-[16px] font-semibold text-[#111827] leading-snug line-clamp-2 wrap-break-word">
                       <button
                         type="button"
                         onClick={() => onOpenProject(project.id)}
