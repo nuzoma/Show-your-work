@@ -941,11 +941,18 @@ export function ProjectDetail({
                                   <button
                                     type="button"
                                     onClick={() => onOpenProfile(u.id)}
-                                    className="text-xs font-semibold text-[#111827] hover:underline cursor-pointer"
+                                    className="text-xs font-semibold text-[#111827] hover:text-[#4F46E5] hover:underline cursor-pointer"
                                   >
                                     {u.name}
                                   </button>
                                   <LevelBadge level={sug.level} />
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenProfile(u.id)}
+                                    className="text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                                  >
+                                    View profile
+                                  </button>
                                 </div>
                                 <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
                                   {sug.reason}

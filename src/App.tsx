@@ -4,7 +4,7 @@ import { AuthModal, HowItWorksModal, PostProjectModal } from './components/Modal
 import { AppView, Navbar } from './components/Navbar';
 import { ProjectDetail } from './components/ProjectDetail';
 import { ProjectFeed } from './components/ProjectFeed';
-import { ReviewerProfile, ReviewersDirectory } from './components/ReviewerProfile';
+import { ReviewerProfile } from './components/ReviewerProfile';
 import { SettingsView } from './components/SettingsView';
 import { Craft, Feedback, FeedbackMark, Notification, Project, User } from './types';
 
@@ -18,9 +18,6 @@ function parseHashView(): AppView {
   if (hash.startsWith('profile/')) {
     return { name: 'profile', userId: hash.slice('profile/'.length) };
   }
-  if (hash === 'reviewers') {
-    return { name: 'reviewers' };
-  }
   if (hash === 'settings') {
     return { name: 'settings' };
   }
@@ -33,8 +30,6 @@ function viewToHash(view: AppView): string {
       return `#project/${view.projectId}`;
     case 'profile':
       return `#profile/${view.userId}`;
-    case 'reviewers':
-      return '#reviewers';
     case 'settings':
       return '#settings';
     default:
@@ -459,7 +454,7 @@ export default function App() {
             projects={projects}
             feedback={feedback}
             currentUserId={currentUserId}
-            onBack={() => navigate({ name: 'reviewers' })}
+            onBack={() => navigate({ name: 'feed' })}
             onOpenProject={(projectId) =>
               navigate({ name: 'project', projectId })
             }
@@ -482,13 +477,6 @@ export default function App() {
             onOpenProject={(projectId) =>
               navigate({ name: 'project', projectId })
             }
-          />
-        ) : view.name === 'reviewers' ? (
-          <ReviewersDirectory
-            users={users}
-            projects={projects}
-            feedback={feedback}
-            onOpenProfile={(userId) => navigate({ name: 'profile', userId })}
           />
         ) : (
           <ProjectFeed
@@ -519,13 +507,6 @@ export default function App() {
               className="hover:text-[#111827] cursor-pointer"
             >
               Project Feed
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ name: 'reviewers' })}
-              className="hover:text-[#111827] cursor-pointer"
-            >
-              Reviewers
             </button>
             <button
               type="button"
@@ -575,6 +556,8 @@ export default function App() {
         <PostProjectModal
           currentUser={currentUser}
           users={users}
+          projects={projects}
+          feedback={feedback}
           onCreateProject={handleCreateProject}
           onCreated={(proj) => navigate({ name: 'project', projectId: proj.id })}
           onClose={() => setShowPostModal(false)}

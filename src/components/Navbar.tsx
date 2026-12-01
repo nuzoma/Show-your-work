@@ -6,7 +6,6 @@ import { formatShortDate } from '../utils/reputation';
 export type AppView =
   | { name: 'feed' }
   | { name: 'project'; projectId: string }
-  | { name: 'reviewers' }
   | { name: 'profile'; userId: string }
   | { name: 'settings' };
 
@@ -64,7 +63,6 @@ export function Navbar({
   }, [notifOpen]);
 
   const isFeed = view.name === 'feed';
-  const isReviewers = view.name === 'reviewers';
   const isOwnProfile =
     view.name === 'profile' && currentUser && view.userId === currentUser.id;
   const isSettings = view.name === 'settings';
@@ -127,19 +125,6 @@ export function Navbar({
             }`}
           >
             Feed
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              handleNavAction(() => onNavigate({ name: 'reviewers' }))
-            }
-            className={`whitespace-nowrap shrink-0 py-1 cursor-pointer transition-colors hover:text-[#111827] ${
-              isReviewers
-                ? 'text-[#111827] underline underline-offset-8 decoration-2 decoration-[#4F46E5]'
-                : ''
-            }`}
-          >
-            Reviewers
           </button>
           {currentUser && (
             <>
@@ -368,19 +353,6 @@ export function Navbar({
             }`}
           >
             Feed
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              handleNavAction(() => onNavigate({ name: 'reviewers' }))
-            }
-            className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-              isReviewers
-                ? 'bg-[#EEF2FF] text-[#4338CA] font-semibold'
-                : 'text-[#111827] hover:bg-[#F8F9FA]'
-            }`}
-          >
-            Reviewers
           </button>
           {currentUser ? (
             <>

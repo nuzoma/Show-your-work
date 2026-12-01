@@ -11,7 +11,11 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { CRAFTS, Craft, Project, ReviewerSuggestion, User } from '../types';
+import { CRAFTS, Craft, Feedback, Project, ReviewerSuggestion, User } from '../types';
+import {
+  computeReviewerAchievements,
+  computeReviewerSummary,
+} from '../utils/reputation';
 import { CraftTag, LevelBadge } from './CraftTag';
 
 interface AuthModalProps {
@@ -430,6 +434,8 @@ const CRAFT_POST_PROMPTS: Record<
 interface PostProjectModalProps {
   currentUser: User;
   users: User[];
+  projects?: Project[];
+  feedback?: Feedback[];
   onCreateProject: (payload: {
     title: string;
     craft: Craft;
@@ -448,6 +454,8 @@ interface PostProjectModalProps {
 export function PostProjectModal({
   currentUser,
   users,
+  projects = [],
+  feedback = [],
   onCreateProject,
   onCreated,
   onClose,
@@ -481,6 +489,7 @@ export function PostProjectModal({
   const [suggestingReviewers, setSuggestingReviewers] = useState(false);
   const [reviewerSuggestions, setReviewerSuggestions] = useState<ReviewerSuggestion[]>([]);
   const [reviewerAiError, setReviewerAiError] = useState('');
+  const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -967,54 +976,106 @@ export function PostProjectModal({
                   const u = userMap.get(sug.userId);
                   if (!u) return null;
                   const isTagged = taggedReviewerIds.includes(u.id);
+                  const isInspecting = inspectedUserId === u.id;
+                  const reviewerSummary = isInspecting
+                    ? computeReviewerSummary(u.id, u.primaryCraft, projects, feedback)
+                    : null;
+                  const earnedTitles = reviewerSummary
+                    ? computeReviewerAchievements(reviewerSummary, u.name, 'third-person')
+                        .filter((a) => a.unlocked)
+                        .map((a) => a.badgeLabel || a.title)
+                    : [];
+
                   return (
-                    <div
-                      key={u.id}
-                      className="p-3 flex items-start justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
-                          style={{
-                            backgroundColor: u.avatarBg,
-                            color: u.avatarText,
-                          }}
-                        >
-                          {u.avatarInitials}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center flex-wrap gap-1.5">
-                            <span className="text-xs font-semibold text-[#111827]">
-                              {u.name}
-                            </span>
-                            <LevelBadge level={sug.level} />
+                    <div key={u.id} className="p-3 space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                            style={{
+                              backgroundColor: u.avatarBg,
+                              color: u.avatarText,
+                            }}
+                          >
+                            {u.avatarInitials}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedUserId(isInspecting ? null : u.id)
+                                }
+                                className="text-xs font-semibold text-[#111827] hover:text-[#4F46E5] hover:underline cursor-pointer"
+                              >
+                                {u.name}
+                              </button>
+                              <LevelBadge level={sug.level} />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedUserId(isInspecting ? null : u.id)
+                                }
+                                className="text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                              >
+                                {isInspecting ? 'Hide profile' : 'View profile'}
+                              </button>
+                            </div>
+                            <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                              {sug.reason}
+                            </p>
                           </div>
-                          <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
-                            {sug.reason}
-                          </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleTaggedReviewer(u.id)}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
+                            isTagged
+                              ? 'bg-[#10B981] text-white'
+                              : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
+                          }`}
+                        >
+                          {isTagged ? (
+                            <>
+                              <Check className="w-3 h-3" aria-hidden="true" />
+                              <span>Tagged</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="w-3 h-3" aria-hidden="true" />
+                              <span>Tag</span>
+                            </>
+                          )}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleTaggedReviewer(u.id)}
-                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
-                          isTagged
-                            ? 'bg-[#10B981] text-white'
-                            : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
-                        }`}
-                      >
-                        {isTagged ? (
-                          <>
-                            <Check className="w-3 h-3" aria-hidden="true" />
-                            <span>Tagged</span>
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="w-3 h-3" aria-hidden="true" />
-                            <span>Tag</span>
-                          </>
-                        )}
-                      </button>
+
+                      {isInspecting && reviewerSummary && (
+                        <div className="pt-2.5 border-t border-[#E5E7EB] space-y-1.5 text-xs">
+                          <div className="text-[#6B7280]">
+                            <span className="font-medium text-[#111827]">{u.role}</span>
+                            {' · '}
+                            {u.primaryCraft}
+                            {' · '}
+                            <span className="tabular-nums">
+                              {reviewerSummary.totalPoints} pts
+                            </span>
+                            {' · '}
+                            <span className="tabular-nums">
+                              {reviewerSummary.uniqueCreatorsHelped}{' '}
+                              {reviewerSummary.uniqueCreatorsHelped === 1
+                                ? 'person helped'
+                                : 'people helped'}
+                            </span>
+                          </div>
+                          <p className="text-[#374151] leading-relaxed">{u.bio}</p>
+                          {earnedTitles.length > 0 && (
+                            <p className="text-[11px] text-[#6B7280]">
+                              <span className="font-medium text-[#111827]">Badges: </span>
+                              {earnedTitles.join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
