@@ -1250,7 +1250,7 @@ export function ProjectDetail({
                 placeholder={
                   isCreator
                     ? 'Reply to a reviewer (type @ to mention), or add context...'
-                    : 'What works? What would you change? (Type @ to mention someone)'
+                    : "Answer the creator's question. Add anything else you noticed."
                 }
                 className="w-full px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
               />
