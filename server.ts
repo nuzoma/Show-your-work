@@ -277,16 +277,10 @@ async function startServer() {
       res.status(401).json({ error: 'Please sign in before posting a project.' });
       return;
     }
-    const hasWork = Boolean(
-      imageUrl?.trim() ||
-        liveUrl?.trim() ||
-        codeSnippet?.trim() ||
-        writingExcerpt?.trim()
-    );
-    if (!hasWork || !title?.trim() || !pinnedQuestion?.trim()) {
-      res.status(400).json({
-        error: 'Work, project title, and feedback question are required.',
-      });
+    if (!title?.trim() || !pinnedQuestion?.trim() || !description?.trim()) {
+      res
+        .status(400)
+        .json({ error: 'Title, context, and a specific question are required.' });
       return;
     }
     if (!CRAFTS.includes(craft as Craft)) {
@@ -317,7 +311,7 @@ async function startServer() {
       writingExcerpt: writingExcerpt?.trim()
         ? writingExcerpt.trim().slice(0, 4000)
         : undefined,
-      description: description?.trim() ? description.trim().slice(0, 1200) : '',
+      description: description.trim().slice(0, 1200),
       pinnedQuestion: pinnedQuestion.trim().slice(0, 280),
       taggedReviewerIds: validTagged.length > 0 ? validTagged : undefined,
       createdAt: nowIso,

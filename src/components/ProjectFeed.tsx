@@ -87,7 +87,7 @@ export function ProjectFeed({
             Get your work portfolio-ready.
           </h1>
           <p className="mt-3.5 text-base sm:text-[17px] text-[#6B7280] leading-relaxed max-w-[600px]">
-            Stop posting into the void. Every project says what feedback it wants, from people who actually know your craft. Give helpful feedback to earn a public reputation.
+            Stop posting into the void. Get structured feedback from people who actually know your craft. Give helpful feedback to earn a public reputation.
           </p>
           <div className="mt-6">
             <button
@@ -268,49 +268,29 @@ export function ProjectFeed({
                     />
                   ) : project.craft === 'Frontend Dev' ? (
                     <div className="w-full h-full bg-[#111827] text-slate-200 p-4 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-300 shrink-0">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
                           <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{project.codeSnippet ? 'Code Snippet' : 'Repo / Live Demo'}</span>
+                          <span>Code Snippet</span>
                         </span>
                         {project.liveUrl && (
-                          <span className="truncate max-w-[160px] text-indigo-300">
+                          <span className="truncate max-w-[140px]">
                             {project.liveUrl.replace(/^https?:\/\//, '')}
                           </span>
                         )}
                       </div>
-                      {project.codeSnippet ? (
-                        <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 overflow-hidden line-clamp-6 whitespace-pre-wrap break-words">
-                          {project.codeSnippet}
-                        </pre>
-                      ) : (
-                        <div className="space-y-1.5">
-                          {project.liveUrl && (
-                            <p className="font-mono text-xs text-indigo-300 truncate">
-                              {project.liveUrl.replace(/^https?:\/\//, '')}
-                            </p>
-                          )}
-                          <p className="text-xs leading-relaxed text-slate-300 line-clamp-4">
-                            {project.description || project.pinnedQuestion}
-                          </p>
-                        </div>
-                      )}
+                      <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 overflow-hidden line-clamp-6 whitespace-pre-wrap break-words">
+                        {project.codeSnippet || project.description}
+                      </pre>
                     </div>
                   ) : project.craft === 'Product Writing' ? (
                     <div className="w-full h-full bg-[#F0FDF4] p-4 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#15803D]">
-                        <span className="inline-flex items-center gap-1.5 shrink-0">
-                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{project.writingExcerpt ? 'Writeup Excerpt' : 'Document Link'}</span>
-                        </span>
-                        {project.liveUrl && (
-                          <span className="truncate max-w-[150px] font-normal">
-                            {project.liveUrl.replace(/^https?:\/\//, '')}
-                          </span>
-                        )}
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#15803D]">
+                        <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Writeup Excerpt</span>
                       </div>
                       <p className="text-[13px] leading-relaxed text-[#111827] line-clamp-6">
-                        {project.writingExcerpt || project.description || project.liveUrl}
+                        {project.writingExcerpt || project.description}
                       </p>
                     </div>
                   ) : (

@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Code2,
+  FileText,
+  ImagePlus,
   LogOut,
   Sparkles,
   Upload,
@@ -13,6 +16,7 @@ import {
   computeReviewerAchievements,
   computeReviewerSummary,
 } from '../utils/reputation';
+import { CraftTag, LevelBadge } from './CraftTag';
 
 interface AuthModalProps {
   users: User[];
@@ -464,6 +468,7 @@ export function PostProjectModal({
   const [title, setTitle] = useState('');
   const [craft, setCraft] = useState<Craft>(currentUser.primaryCraft);
   const [imageUrl, setImageUrl] = useState(initialIsVisual ? initialSample : '');
+  const [showOptionalImage, setShowOptionalImage] = useState(initialIsVisual);
   const [hasCustomImage, setHasCustomImage] = useState(false);
   const [liveUrl, setLiveUrl] = useState('');
   const [codeSnippet, setCodeSnippet] = useState('');
@@ -471,11 +476,6 @@ export function PostProjectModal({
   const [description, setDescription] = useState('');
   const [pinnedQuestion, setPinnedQuestion] = useState('');
   const [taggedReviewerIds, setTaggedReviewerIds] = useState<string[]>([]);
-
-  // Progressive disclosure toggles
-  const [showDetails, setShowDetails] = useState(false);
-  const [showReviewers, setShowReviewers] = useState(false);
-  const [showOptionalImage, setShowOptionalImage] = useState(false);
 
   // AI description helper state
   const [improvingDesc, setImprovingDesc] = useState(false);
@@ -496,15 +496,17 @@ export function PostProjectModal({
 
   const isVisualCraft = VISUAL_CRAFTS.includes(craft);
   const craftPrompts = CRAFT_POST_PROMPTS[craft];
+  const trimmedTitle = title.trim();
+  const dynamicQuestionLabel = trimmedTitle
+    ? `${craftPrompts.questionLabel} about “${trimmedTitle}”`
+    : craftPrompts.questionLabel;
   const peerUsers = users.filter((u) => u.id !== currentUser.id);
   const userMap = new Map(users.map((u) => [u.id, u]));
 
   function handleCraftChange(nextCraft: Craft) {
     setCraft(nextCraft);
     const nextIsVisual = VISUAL_CRAFTS.includes(nextCraft);
-    if (!nextIsVisual) {
-      setShowOptionalImage(false);
-    }
+    setShowOptionalImage(nextIsVisual);
     if (!hasCustomImage) {
       if (nextIsVisual) {
         const matched = SAMPLE_SHOWCASES.find((s) => s.craft === nextCraft);
@@ -527,6 +529,7 @@ export function PostProjectModal({
       if (typeof reader.result === 'string') {
         setImageUrl(reader.result);
         setHasCustomImage(true);
+        setShowOptionalImage(true);
         setError('');
       }
     };
@@ -580,7 +583,7 @@ export function PostProjectModal({
 
   async function handleSuggestReviewers() {
     if (!description.trim() && !pinnedQuestion.trim()) {
-      setReviewerAiError('Add a feedback question or description first.');
+      setReviewerAiError('Add a description or feedback question first.');
       return;
     }
     setSuggestingReviewers(true);
@@ -613,14 +616,8 @@ export function PostProjectModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const hasWork = Boolean(
-      imageUrl.trim() ||
-        liveUrl.trim() ||
-        (craft === 'Frontend Dev' && codeSnippet.trim()) ||
-        (craft === 'Product Writing' && writingExcerpt.trim())
-    );
-    if (!hasWork || !title.trim() || !pinnedQuestion.trim()) {
-      setError('Please add a title, what feedback you want, and your work.');
+    if (!title.trim() || !description.trim() || !pinnedQuestion.trim()) {
+      setError('Please fill in your title, context, and specific question.');
       return;
     }
     setSubmitting(true);
@@ -653,44 +650,6 @@ export function PostProjectModal({
     }
   }
 
-  const inspectedUser = inspectedUserId ? userMap.get(inspectedUserId) : null;
-  const inspectedSummary = inspectedUser
-    ? computeReviewerSummary(
-        inspectedUser.id,
-        inspectedUser.primaryCraft,
-        projects,
-        feedback
-      )
-    : null;
-  const inspectedBadges =
-    inspectedUser && inspectedSummary
-      ? computeReviewerAchievements(
-          inspectedSummary,
-          inspectedUser.name,
-          'third-person'
-        )
-          .filter((a) => a.unlocked)
-          .map((a) => a.badgeLabel || a.title)
-      : [];
-
-  const workHint =
-    craft === 'Frontend Dev'
-      ? 'GitHub repo, live demo, or code'
-      : craft === 'Product Writing'
-      ? 'Copy excerpt or document link'
-      : 'An image or screenshot';
-
-  const questionPlaceholder =
-    craft === 'UI/UX'
-      ? 'Is the main action obvious?'
-      : craft === 'Frontend Dev'
-      ? 'Does this state logic handle edge cases cleanly?'
-      : craft === 'Product Writing'
-      ? 'Does this copy make the next step clear?'
-      : craft === 'Brand Design'
-      ? 'Does the visual direction fit the audience?'
-      : 'Does the focal subject read clearly at small sizes?';
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
@@ -698,364 +657,272 @@ export function PostProjectModal({
       aria-modal="true"
       aria-labelledby="post-modal-title"
     >
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-xl border border-[#E5E7EB]">
-        <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-3 shrink-0">
-          <h2
-            id="post-modal-title"
-            className="text-lg font-bold text-[#111827] tracking-tight"
-          >
-            Post a Project
-          </h2>
+      <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-xl border border-[#E5E7EB]">
+        {/* Sticky Modal Header */}
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-[#E5E7EB] flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2
+              id="post-modal-title"
+              className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
+            >
+              Show Your Finished Work
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B7280] mt-0.5">
+              Fields adapt to {craft}. Pin one concrete question for reviewers.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Scrollable Form Body */}
         <form
           id="post-project-form"
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-5 pb-5 pt-2 space-y-4 min-w-0"
+          className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-4 min-w-0"
         >
-          {/* 1. Title field */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="proj-title"
-              className="block text-sm font-medium text-[#111827]"
-            >
-              Project title
-            </label>
-            <input
-              id="proj-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Project title"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-              required
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="sm:col-span-2 min-w-0">
+              <label
+                htmlFor="proj-title"
+                className="block text-sm font-medium text-[#111827] mb-1"
+              >
+                Project Title
+              </label>
+              <input
+                id="proj-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={craftPrompts.titlePlaceholder}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                required
+              />
+            </div>
+
+            <div className="min-w-0">
+              <label
+                htmlFor="proj-craft"
+                className="block text-sm font-medium text-[#111827] mb-1"
+              >
+                Craft Category
+              </label>
+              <select
+                id="proj-craft"
+                value={craft}
+                onChange={(e) => handleCraftChange(e.target.value as Craft)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              >
+                {CRAFTS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          {/* 2. Craft as a single-line select */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="proj-craft"
-              className="block text-sm font-medium text-[#111827]"
-            >
-              Craft
-            </label>
-            <select
-              id="proj-craft"
-              value={craft}
-              onChange={(e) => handleCraftChange(e.target.value as Craft)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-            >
-              {CRAFTS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 3. Feedback question */}
-          <div className="space-y-1.5">
+          <div>
             <label
               htmlFor="proj-question"
-              className="block text-sm font-medium text-[#111827]"
+              className="block text-sm font-medium text-[#111827] mb-1"
             >
-              What feedback do you want?
+              {dynamicQuestionLabel}
             </label>
             <input
               id="proj-question"
               type="text"
               value={pinnedQuestion}
               onChange={(e) => setPinnedQuestion(e.target.value)}
-              placeholder={questionPlaceholder}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              placeholder={craftPrompts.questionPlaceholder}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
               required
             />
-            <p className="text-xs text-[#6B7280]">
-              Reviewers may also mention anything else they notice.
-            </p>
           </div>
 
-          {/* 4. Add your work (last main section, tailored to selected craft) */}
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-[#111827]">
-                Add your work
-              </span>
-              <span className="text-xs text-[#6B7280]">{workHint}</span>
-            </div>
-
-            <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]/70 p-3.5 space-y-3">
-              {craft === 'Frontend Dev' && (
-                <>
-                  <input
-                    id="proj-repo-link"
-                    type="url"
-                    value={liveUrl}
-                    onChange={(e) => setLiveUrl(e.target.value)}
-                    aria-label="GitHub repository or live demo URL"
-                    placeholder="GitHub repo or live demo URL (https://github.com/...)"
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                  <textarea
-                    id="proj-code"
-                    rows={3}
-                    value={codeSnippet}
-                    onChange={(e) => setCodeSnippet(e.target.value)}
-                    aria-label="Code snippet"
-                    placeholder="Paste a component, hook, or code snippet (optional if you added a link)..."
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white font-mono text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
-                  />
-                </>
-              )}
-
-              {craft === 'Product Writing' && (
-                <>
-                  <textarea
-                    id="proj-writing"
-                    rows={4}
-                    value={writingExcerpt}
-                    onChange={(e) => setWritingExcerpt(e.target.value)}
-                    aria-label="Writing excerpt"
-                    placeholder="Paste the copy, headline, or section you want reviewed..."
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
-                  />
-                  <input
-                    id="proj-doc-link"
-                    type="url"
-                    value={liveUrl}
-                    onChange={(e) => setLiveUrl(e.target.value)}
-                    aria-label="Document or article URL"
-                    placeholder="Google Doc, Notion, or article link (optional)"
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </>
-              )}
-
-              {!isVisualCraft && (
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowOptionalImage((v) => !v)}
-                    className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
-                  >
-                    {showOptionalImage || imageUrl
-                      ? 'Hide screenshot'
-                      : '+ Attach screenshot (optional)'}
-                  </button>
-                </div>
-              )}
-
-              {(isVisualCraft || showOptionalImage || Boolean(imageUrl)) && (
-                <div className="space-y-2.5">
-                  {imageUrl && (
-                    <div className="relative rounded-lg overflow-hidden bg-white border border-[#E5E7EB]">
-                      <img
-                        src={imageUrl}
-                        alt="Project preview"
-                        className="w-full h-32 object-cover block"
-                        referrerPolicy="no-referrer"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setImageUrl('');
-                          setHasCustomImage(true);
-                        }}
-                        aria-label="Remove image"
-                        className="absolute top-2 right-2 px-2 py-1 rounded-md bg-white/90 text-[#111827] hover:bg-white text-[11px] font-medium shadow-sm border border-[#E5E7EB] cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                    <label className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] text-xs font-medium text-[#111827] hover:bg-[#F3F4F6] cursor-pointer transition-colors shrink-0">
-                      <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Upload image</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="sr-only"
-                      />
-                    </label>
-                    <input
-                      type="text"
-                      value={imageUrl.startsWith('data:') ? '' : imageUrl}
-                      onChange={(e) => {
-                        setImageUrl(e.target.value);
-                        setHasCustomImage(true);
-                      }}
-                      aria-label="Image URL"
-                      placeholder="or paste image URL"
-                      className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                    />
-                  </div>
-
-                  {isVisualCraft && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-[#6B7280] mr-0.5">Samples:</span>
-                      {SAMPLE_SHOWCASES.map((sample) => (
-                        <button
-                          key={sample.label}
-                          type="button"
-                          onClick={() => {
-                            setImageUrl(sample.url);
-                            setHasCustomImage(true);
-                          }}
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                            imageUrl === sample.url
-                              ? 'bg-[#4F46E5] text-white'
-                              : 'bg-white border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827]'
-                          }`}
-                        >
-                          {sample.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 5. Two small text links */}
-          <div className="flex flex-wrap items-center gap-5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => setShowDetails((v) => !v)}
-              className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
-            >
-              + Add details
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowReviewers((v) => !v)}
-              className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
-            >
-              + Ask specific reviewers
-            </button>
-          </div>
-
-          {/* Hidden until "+ Add details" is tapped */}
-          {showDetails && (
-            <div className="space-y-3 pt-1">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="proj-desc"
-                    className="text-xs font-medium text-[#111827]"
-                  >
-                    Description
-                  </label>
-                  <button
-                    type="button"
-                    disabled={improvingDesc}
-                    onClick={handleImproveDescription}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3 h-3" aria-hidden="true" />
-                    <span>{improvingDesc ? 'Improving...' : 'Improve with AI'}</span>
-                  </button>
-                </div>
-                <textarea
-                  id="proj-desc"
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={craftPrompts.contextPlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
-                />
-
-                {descAiError && (
-                  <p className="text-xs text-[#EF4444]">{descAiError}</p>
-                )}
-
-                {descSuggestion && (
-                  <div className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 space-y-1.5">
-                    <p className="text-xs text-[#111827] leading-relaxed">
-                      {descSuggestion.improvedDescription}
-                    </p>
-                    {descSuggestion.tips.length > 0 && (
-                      <ul className="space-y-0.5 text-[11px] text-[#6B7280] list-disc pl-4">
-                        {descSuggestion.tips.map((tip, i) => (
-                          <li key={i}>{tip}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="flex items-center gap-3 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDescription(descSuggestion.improvedDescription);
-                          setDescSuggestion(null);
-                        }}
-                        className="text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
-                      >
-                        Apply
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDescSuggestion(null)}
-                        className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                )}
+          {/* Craft-Specific Primary Artifact */}
+          {craft === 'Frontend Dev' && (
+            <div className="space-y-3.5 p-3.5 rounded-xl bg-[#EEF2FF]/60 border border-[#C7D2FE]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#4338CA]">
+                <Code2 className="w-4 h-4 text-[#4338CA]" aria-hidden="true" />
+                <span>Code &amp; Repository Details</span>
               </div>
 
-              {isVisualCraft && (
-                <div>
-                  <label
-                    htmlFor="proj-link"
-                    className="block text-xs font-medium text-[#111827] mb-1"
-                  >
-                    Link (optional)
-                  </label>
-                  <input
-                    id="proj-link"
-                    type="url"
-                    value={liveUrl}
-                    onChange={(e) => setLiveUrl(e.target.value)}
-                    placeholder={craftPrompts.linkPlaceholder}
-                    className="w-full px-3.5 py-2 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-              )}
+              <div>
+                <label
+                  htmlFor="proj-link-dev"
+                  className="block text-xs font-medium text-[#111827] mb-1"
+                >
+                  {craftPrompts.linkLabel}
+                </label>
+                <input
+                  id="proj-link-dev"
+                  type="url"
+                  value={liveUrl}
+                  onChange={(e) => setLiveUrl(e.target.value)}
+                  placeholder={craftPrompts.linkPlaceholder}
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="proj-code"
+                  className="block text-xs font-medium text-[#111827] mb-1"
+                >
+                  Code Snippet to Review (Optional)
+                </label>
+                <textarea
+                  id="proj-code"
+                  rows={4}
+                  value={codeSnippet}
+                  onChange={(e) => setCodeSnippet(e.target.value)}
+                  placeholder="Paste the component, hook, or function you want critiqued..."
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] bg-white font-mono text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                />
+              </div>
             </div>
           )}
 
-          {/* Hidden until "+ Ask specific reviewers" is tapped */}
-          {showReviewers && (
-            <div className="space-y-2.5 pt-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          {craft === 'Product Writing' && (
+            <div className="space-y-3.5 p-3.5 rounded-xl bg-[#DCFCE7]/50 border border-[#BBF7D0]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#15803D]">
+                <FileText className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <span>Copy &amp; Writeup</span>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="proj-writing"
+                  className="block text-xs font-medium text-[#111827] mb-1"
+                >
+                  Writeup / Copy Excerpt
+                </label>
+                <textarea
+                  id="proj-writing"
+                  rows={4}
+                  value={writingExcerpt}
+                  onChange={(e) => setWritingExcerpt(e.target.value)}
+                  placeholder="Paste the headline, microcopy, error message, or section you want reviewers to read..."
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="proj-link-write"
+                  className="block text-xs font-medium text-[#111827] mb-1"
+                >
+                  {craftPrompts.linkLabel}
+                </label>
+                <input
+                  id="proj-link-write"
+                  type="url"
+                  value={liveUrl}
+                  onChange={(e) => setLiveUrl(e.target.value)}
+                  placeholder={craftPrompts.linkPlaceholder}
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="proj-desc"
+                className="block text-sm font-medium text-[#111827]"
+              >
+                {craftPrompts.contextLabel}
+              </label>
+              <button
+                type="button"
+                disabled={improvingDesc}
+                onClick={handleImproveDescription}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{improvingDesc ? 'Improving...' : 'Improve with AI'}</span>
+              </button>
+            </div>
+            <textarea
+              id="proj-desc"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={craftPrompts.contextPlaceholder}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
+              required
+            />
+
+            {descAiError && (
+              <p className="text-xs text-[#EF4444]">{descAiError}</p>
+            )}
+
+            {descSuggestion && (
+              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5]">
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Suggested Improvement</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDescSuggestion(null)}
+                    className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <p className="text-xs sm:text-[13px] text-[#111827] leading-relaxed">
+                  {descSuggestion.improvedDescription}
+                </p>
+                {descSuggestion.tips.length > 0 && (
+                  <ul className="space-y-1 text-xs text-[#6B7280] list-disc pl-4">
+                    {descSuggestion.tips.map((tip, i) => (
+                      <li key={i}>{tip}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDescription(descSuggestion.improvedDescription);
+                      setDescSuggestion(null);
+                    }}
+                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+                  >
+                    Apply Suggestion
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Clean Tag & AI Suggest Reviewers Section */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium text-[#111827]">
+                Tag Reviewers (Optional)
+              </span>
+              <div className="flex flex-wrap items-center gap-2.5 max-w-full">
                 {peerUsers.length > 0 && (
                   <select
-                    aria-label="Tag a reviewer"
+                    aria-label="Tag a reviewer manually"
                     value=""
-                    disabled={taggedReviewerIds.length >= 5}
                     onChange={(e) => {
                       if (e.target.value) toggleTaggedReviewer(e.target.value);
                     }}
-                    className="text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    className="max-w-full text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                   >
-                    <option value="">
-                      {taggedReviewerIds.length >= 5
-                        ? 'Max 5 reviewers tagged'
-                        : '+ Choose reviewer'}
-                    </option>
+                    <option value="">+ Tag someone</option>
                     {peerUsers
                       .filter((u) => !taggedReviewerIds.includes(u.id))
                       .map((u) => (
@@ -1065,151 +932,286 @@ export function PostProjectModal({
                       ))}
                   </select>
                 )}
-
                 <button
                   type="button"
                   disabled={suggestingReviewers}
                   onClick={handleSuggestReviewers}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
                     {suggestingReviewers ? 'Matching...' : 'Suggest top reviewers'}
                   </span>
                 </button>
               </div>
+            </div>
 
-              {taggedReviewerIds.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {taggedReviewerIds.map((uid) => {
-                    const u = userMap.get(uid);
-                    if (!u) return null;
-                    return (
-                      <button
-                        key={uid}
-                        type="button"
-                        onClick={() => toggleTaggedReviewer(uid)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EEF2FF] text-[#4338CA] text-xs font-medium hover:bg-[#E0E7FF] cursor-pointer"
-                      >
-                        <span>@{u.name}</span>
-                        <X className="w-3 h-3" aria-hidden="true" />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            {taggedReviewerIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {taggedReviewerIds.map((uid) => {
+                  const u = userMap.get(uid);
+                  if (!u) return null;
+                  return (
+                    <button
+                      key={uid}
+                      type="button"
+                      onClick={() => toggleTaggedReviewer(uid)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF2FF] text-[#4338CA] text-xs font-medium hover:bg-[#E0E7FF] cursor-pointer"
+                    >
+                      <span>@{u.name}</span>
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-              {reviewerAiError && (
-                <p className="text-xs text-[#EF4444]">{reviewerAiError}</p>
-              )}
+            {reviewerAiError && (
+              <p className="text-xs text-[#EF4444]">{reviewerAiError}</p>
+            )}
 
-              {reviewerSuggestions.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {reviewerSuggestions.map((sug) => {
-                      const u = userMap.get(sug.userId);
-                      if (!u) return null;
-                      const isTagged = taggedReviewerIds.includes(u.id);
-                      const isInspecting = inspectedUserId === u.id;
-                      return (
-                        <div
-                          key={u.id}
-                          className={`inline-flex items-center rounded-full border text-xs transition-colors ${
+            {reviewerSuggestions.length > 0 && (
+              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
+                {reviewerSuggestions.map((sug) => {
+                  const u = userMap.get(sug.userId);
+                  if (!u) return null;
+                  const isTagged = taggedReviewerIds.includes(u.id);
+                  const isInspecting = inspectedUserId === u.id;
+                  const reviewerSummary = isInspecting
+                    ? computeReviewerSummary(u.id, u.primaryCraft, projects, feedback)
+                    : null;
+                  const earnedTitles = reviewerSummary
+                    ? computeReviewerAchievements(reviewerSummary, u.name, 'third-person')
+                        .filter((a) => a.unlocked)
+                        .map((a) => a.badgeLabel || a.title)
+                    : [];
+
+                  return (
+                    <div key={u.id} className="p-3 space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                            style={{
+                              backgroundColor: u.avatarBg,
+                              color: u.avatarText,
+                            }}
+                          >
+                            {u.avatarInitials}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedUserId(isInspecting ? null : u.id)
+                                }
+                                className="text-xs font-semibold text-[#111827] hover:text-[#4F46E5] hover:underline cursor-pointer"
+                              >
+                                {u.name}
+                              </button>
+                              <LevelBadge level={sug.level} />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedUserId(isInspecting ? null : u.id)
+                                }
+                                className="text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                              >
+                                {isInspecting ? 'Hide profile' : 'View profile'}
+                              </button>
+                            </div>
+                            <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                              {sug.reason}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleTaggedReviewer(u.id)}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
                             isTagged
-                              ? 'bg-[#10B981] border-[#10B981] text-white'
-                              : 'bg-[#F8F9FA] border-[#E5E7EB] text-[#111827]'
+                              ? 'bg-[#10B981] text-white'
+                              : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
                           }`}
                         >
-                          <button
-                            type="button"
-                            onClick={() => toggleTaggedReviewer(u.id)}
-                            title={sug.reason}
-                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 font-medium cursor-pointer"
-                          >
-                            {isTagged ? (
+                          {isTagged ? (
+                            <>
                               <Check className="w-3 h-3" aria-hidden="true" />
-                            ) : (
-                              <UserPlus className="w-3 h-3 text-[#4F46E5]" aria-hidden="true" />
-                            )}
-                            <span>{u.name}</span>
-                            <span
-                              className={
-                                isTagged ? 'text-white/85' : 'text-[#6B7280]'
-                              }
-                            >
-                              · {sug.level}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setInspectedUserId(isInspecting ? null : u.id)
-                            }
-                            aria-label={`View ${u.name}'s profile`}
-                            className={`pr-2.5 pl-1 py-1 text-[11px] underline cursor-pointer ${
-                              isTagged
-                                ? 'text-white/90 hover:text-white'
-                                : 'text-[#4F46E5] hover:text-[#4338CA]'
-                            }`}
-                          >
-                            {isInspecting ? 'hide' : 'profile'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {inspectedUser && inspectedSummary && (
-                    <div className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 space-y-1 text-xs">
-                      <div className="text-[#6B7280]">
-                        <span className="font-semibold text-[#111827]">
-                          {inspectedUser.name}
-                        </span>
-                        {' · '}
-                        {inspectedUser.role}
-                        {' · '}
-                        <span className="tabular-nums">
-                          {inspectedSummary.totalPoints} pts
-                        </span>
-                        {' · '}
-                        <span className="tabular-nums">
-                          {inspectedSummary.uniqueCreatorsHelped}{' '}
-                          {inspectedSummary.uniqueCreatorsHelped === 1
-                            ? 'person helped'
-                            : 'people helped'}
-                        </span>
+                              <span>Tagged</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="w-3 h-3" aria-hidden="true" />
+                              <span>Tag</span>
+                            </>
+                          )}
+                        </button>
                       </div>
-                      <p className="text-[#374151] leading-relaxed">
-                        {inspectedUser.bio}
-                      </p>
-                      {inspectedBadges.length > 0 && (
-                        <p className="text-[11px] text-[#6B7280]">
-                          {inspectedBadges.join(' · ')}
-                        </p>
+
+                      {isInspecting && reviewerSummary && (
+                        <div className="pt-2.5 border-t border-[#E5E7EB] space-y-1.5 text-xs">
+                          <div className="text-[#6B7280]">
+                            <span className="font-medium text-[#111827]">{u.role}</span>
+                            {' · '}
+                            {u.primaryCraft}
+                            {' · '}
+                            <span className="tabular-nums">
+                              {reviewerSummary.totalPoints} pts
+                            </span>
+                            {' · '}
+                            <span className="tabular-nums">
+                              {reviewerSummary.uniqueCreatorsHelped}{' '}
+                              {reviewerSummary.uniqueCreatorsHelped === 1
+                                ? 'person helped'
+                                : 'people helped'}
+                            </span>
+                          </div>
+                          <p className="text-[#374151] leading-relaxed">{u.bio}</p>
+                          {earnedTitles.length > 0 && (
+                            <p className="text-[11px] text-[#6B7280]">
+                              <span className="font-medium text-[#111827]">Badges: </span>
+                              {earnedTitles.join(' · ')}
+                            </p>
+                          )}
+                        </div>
                       )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Visual Upload / Optional Image Section */}
+          {!isVisualCraft && !showOptionalImage ? (
+            <button
+              type="button"
+              onClick={() => setShowOptionalImage(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+            >
+              <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add optional screenshot or cover image</span>
+            </button>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-[#111827]">
+                  {craftPrompts.visualLabel}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {!isVisualCraft && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowOptionalImage(false);
+                        setImageUrl('');
+                        setHasCustomImage(false);
+                      }}
+                      className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#111827] hover:bg-[#E5E7EB]/70 cursor-pointer px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-start">
+                <div className="sm:col-span-2 aspect-[4/3] rounded-xl overflow-hidden bg-[#F8F9FA] border border-[#E5E7EB]">
+                  {imageUrl ? (
+                    <img
+                      src={imageUrl}
+                      alt="Project preview"
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[#6B7280]">
+                      <ImagePlus className="w-6 h-6" />
                     </div>
                   )}
                 </div>
-              )}
+                <div className="sm:col-span-3 space-y-2.5 min-w-0">
+                  <input
+                    type="text"
+                    value={imageUrl.startsWith('data:') ? '' : imageUrl}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setHasCustomImage(true);
+                    }}
+                    placeholder="Paste an image URL or pick a sample"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {SAMPLE_SHOWCASES.map((sample) => (
+                      <button
+                        key={sample.label}
+                        type="button"
+                        onClick={() => {
+                          setImageUrl(sample.url);
+                          setHasCustomImage(true);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          imageUrl === sample.url
+                            ? 'bg-[#4F46E5] text-white'
+                            : 'bg-[#F8F9FA] border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827]'
+                        }`}
+                      >
+                        {sample.label}
+                      </button>
+                    ))}
+                  </div>
+                  {isVisualCraft && (
+                    <input
+                      type="url"
+                      value={liveUrl}
+                      onChange={(e) => setLiveUrl(e.target.value)}
+                      placeholder={craftPrompts.linkPlaceholder}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    />
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
-          {error && <p className="text-xs text-[#EF4444]">{error}</p>}
+          {error && <p className="text-sm text-[#EF4444]">{error}</p>}
+        </form>
 
-          {/* 6. Full-width primary button + muted public notice */}
-          <div className="pt-1 space-y-2">
+        {/* Responsive Modal Footer */}
+        <div className="px-4 py-3.5 sm:px-6 border-t border-[#E5E7EB] bg-white flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 text-xs text-[#6B7280]">
+            <span>Posting in</span>
+            <CraftTag craft={craft} />
+          </div>
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+            >
+              Cancel
+            </button>
             <button
               type="submit"
+              form="post-project-form"
               disabled={submitting}
-              className="w-full py-2.5 px-5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer transition-colors"
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
-              {submitting ? 'Posting...' : 'Post project'}
+              {submitting ? 'Publishing...' : 'Publish Project'}
             </button>
-            <p className="text-center text-xs text-[#6B7280]">
-              Posted projects are public.
-            </p>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   );
