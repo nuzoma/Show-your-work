@@ -268,29 +268,49 @@ export function ProjectFeed({
                     />
                   ) : project.craft === 'Frontend Dev' ? (
                     <div className="w-full h-full bg-[#111827] text-slate-200 p-4 flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[11px] text-slate-400">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-300 shrink-0">
                           <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Code Snippet</span>
+                          <span>{project.codeSnippet ? 'Code Snippet' : 'Repo / Live Demo'}</span>
                         </span>
                         {project.liveUrl && (
-                          <span className="truncate max-w-[140px]">
+                          <span className="truncate max-w-[160px] text-indigo-300">
                             {project.liveUrl.replace(/^https?:\/\//, '')}
                           </span>
                         )}
                       </div>
-                      <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 overflow-hidden line-clamp-6 whitespace-pre-wrap break-words">
-                        {project.codeSnippet || project.description}
-                      </pre>
+                      {project.codeSnippet ? (
+                        <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 overflow-hidden line-clamp-6 whitespace-pre-wrap break-words">
+                          {project.codeSnippet}
+                        </pre>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {project.liveUrl && (
+                            <p className="font-mono text-xs text-indigo-300 truncate">
+                              {project.liveUrl.replace(/^https?:\/\//, '')}
+                            </p>
+                          )}
+                          <p className="text-xs leading-relaxed text-slate-300 line-clamp-4">
+                            {project.description || project.pinnedQuestion}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ) : project.craft === 'Product Writing' ? (
                     <div className="w-full h-full bg-[#F0FDF4] p-4 flex flex-col justify-between">
-                      <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#15803D]">
-                        <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Writeup Excerpt</span>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#15803D]">
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{project.writingExcerpt ? 'Writeup Excerpt' : 'Document Link'}</span>
+                        </span>
+                        {project.liveUrl && (
+                          <span className="truncate max-w-[150px] font-normal">
+                            {project.liveUrl.replace(/^https?:\/\//, '')}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[13px] leading-relaxed text-[#111827] line-clamp-6">
-                        {project.writingExcerpt || project.description}
+                        {project.writingExcerpt || project.description || project.liveUrl}
                       </p>
                     </div>
                   ) : (

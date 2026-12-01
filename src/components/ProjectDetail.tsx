@@ -126,6 +126,53 @@ function renderTextWithMentions(
   return nodes;
 }
 
+function renderFeedbackBody(
+  text: string,
+  users: User[],
+  onOpenProfile: (userId: string) => void
+): React.ReactNode {
+  const structuredMatch = text.match(
+    /^(?:What works:\n([\s\S]*?))?(?:\n\n)?(?:What I'd change:\n([\s\S]*))?$/
+  );
+  if (
+    structuredMatch &&
+    (structuredMatch[1] !== undefined || structuredMatch[2] !== undefined) &&
+    (text.startsWith('What works:\n') || text.startsWith("What I'd change:\n"))
+  ) {
+    const works = structuredMatch[1]?.trim();
+    const change = structuredMatch[2]?.trim();
+    return (
+      <div className="space-y-2.5 text-sm text-[#111827] leading-relaxed">
+        {works && (
+          <div>
+            <div className="text-xs font-semibold text-[#15803D] mb-0.5">
+              What works
+            </div>
+            <p className="whitespace-pre-line break-words">
+              {renderTextWithMentions(works, users, onOpenProfile)}
+            </p>
+          </div>
+        )}
+        {change && (
+          <div>
+            <div className="text-xs font-semibold text-[#4F46E5] mb-0.5">
+              What I&rsquo;d change
+            </div>
+            <p className="whitespace-pre-line break-words">
+              {renderTextWithMentions(change, users, onOpenProfile)}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line break-words">
+      {renderTextWithMentions(text, users, onOpenProfile)}
+    </p>
+  );
+}
+
 export function ProjectDetail({
   project,
   users,
@@ -144,8 +191,12 @@ export function ProjectDetail({
   onTagReviewers,
 }: ProjectDetailProps) {
   const [body, setBody] = useState('');
+  const [whatWorks, setWhatWorks] = useState('');
+  const [whatToChange, setWhatToChange] = useState('');
+  const [activeMentionField, setActiveMentionField] = useState<'body' | 'works' | 'change'>('change');
   const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
   const [mentionMatch, setMentionMatch] = useState<{
+    field: 'body' | 'works' | 'change';
     query: string;
     start: number;
     end: number;
@@ -190,6 +241,8 @@ export function ProjectDetail({
   const [savingTags, setSavingTags] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const worksRef = useRef<HTMLTextAreaElement | null>(null);
+  const changeRef = useRef<HTMLTextAreaElement | null>(null);
   const commentRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
@@ -267,7 +320,7 @@ export function ProjectDetail({
     setDraftPin({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
     setActiveFeedbackId(null);
     setTimeout(() => {
-      textareaRef.current?.focus();
+      changeRef.current?.focus();
     }, 40);
   }
 
@@ -293,7 +346,12 @@ export function ProjectDetail({
       .slice(0, 5);
   }, [mentionMatch, users, currentUser]);
 
-  function detectMentionAtCursor(nextValue: string, cursorPos: number | null) {
+  function detectMentionAtCursor(
+    field: 'body' | 'works' | 'change',
+    nextValue: string,
+    cursorPos: number | null
+  ) {
+    setActiveMentionField(field);
     if (cursorPos === null) {
       setMentionMatch(null);
       return;
@@ -306,26 +364,62 @@ export function ProjectDetail({
     }
     const query = match[1] || '';
     const start = cursorPos - query.length - 1;
-    setMentionMatch({ query, start, end: cursorPos });
+    setMentionMatch({ field, query, start, end: cursorPos });
     setMentionIndex(0);
+  }
+
+  function getFieldRef(field: 'body' | 'works' | 'change') {
+    if (field === 'body') return textareaRef;
+    if (field === 'works') return worksRef;
+    return changeRef;
   }
 
   function insertMentionUser(user: User) {
     if (!mentionMatch) return;
-    const before = body.slice(0, mentionMatch.start);
-    const after = body.slice(mentionMatch.end);
+    const field = mentionMatch.field;
+    const currentValue =
+      field === 'body' ? body : field === 'works' ? whatWorks : whatToChange;
+    const before = currentValue.slice(0, mentionMatch.start);
+    const after = currentValue.slice(mentionMatch.end);
     const token = `@${user.name} `;
-    const nextBody = `${before}${token}${after.replace(/^\s+/, '')}`;
-    setBody(nextBody);
+    const nextValue = `${before}${token}${after.replace(/^\s+/, '')}`;
+    if (field === 'body') setBody(nextValue);
+    else if (field === 'works') setWhatWorks(nextValue);
+    else setWhatToChange(nextValue);
+
     setMentionedUserIds((prev) =>
       prev.includes(user.id) ? prev : [...prev, user.id]
     );
     setMentionMatch(null);
     const nextCursor = before.length + token.length;
+    const targetRef = getFieldRef(field);
     setTimeout(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
-        textareaRef.current.setSelectionRange(nextCursor, nextCursor);
+      if (targetRef.current) {
+        targetRef.current.focus();
+        targetRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    }, 10);
+  }
+
+  function triggerMentionPicker(fieldOverride?: 'body' | 'works' | 'change') {
+    const field = fieldOverride || (isCreator ? 'body' : activeMentionField === 'works' ? 'works' : 'change');
+    const targetRef = getFieldRef(field);
+    const currentValue =
+      field === 'body' ? body : field === 'works' ? whatWorks : whatToChange;
+    const needsSpace = currentValue.length > 0 && !/\s$/.test(currentValue);
+    const nextValue = `${currentValue}${needsSpace ? ' ' : ''}@`;
+    if (field === 'body') setBody(nextValue);
+    else if (field === 'works') setWhatWorks(nextValue);
+    else setWhatToChange(nextValue);
+
+    const cursor = nextValue.length;
+    setActiveMentionField(field);
+    setMentionMatch({ field, query: '', start: cursor - 1, end: cursor });
+    setMentionIndex(0);
+    setTimeout(() => {
+      if (targetRef.current) {
+        targetRef.current.focus();
+        targetRef.current.setSelectionRange(cursor, cursor);
       }
     }, 10);
   }
@@ -336,16 +430,23 @@ export function ProjectDetail({
       return;
     }
     const token = `@${targetUser.name}`;
-    setBody((prev) => {
+    const targetField = isCreator ? 'body' : 'change';
+    const updater = (prev: string) => {
       if (prev.toLowerCase().includes(token.toLowerCase())) return prev;
       return prev.trim() ? `${prev.trimEnd()} ${token} ` : `${token} `;
-    });
+    };
+    if (isCreator) {
+      setBody(updater);
+    } else {
+      setWhatToChange(updater);
+    }
     setMentionedUserIds((prev) =>
       prev.includes(targetUser.id) ? prev : [...prev, targetUser.id]
     );
+    const targetRef = getFieldRef(targetField);
     setTimeout(() => {
-      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      textareaRef.current?.focus();
+      targetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetRef.current?.focus();
     }, 30);
   }
 
@@ -440,7 +541,21 @@ export function ProjectDetail({
       onOpenAuthModal();
       return;
     }
-    if (!body.trim() && (isCreator || !nextStep.trim())) {
+
+    const cleanWorks = whatWorks.trim();
+    const cleanChange = whatToChange.trim();
+    const combinedReviewerBody =
+      cleanWorks && cleanChange
+        ? `What works:\n${cleanWorks}\n\nWhat I'd change:\n${cleanChange}`
+        : cleanWorks
+        ? `What works:\n${cleanWorks}`
+        : cleanChange
+        ? `What I'd change:\n${cleanChange}`
+        : '';
+
+    const finalBody = isCreator ? body.trim() : combinedReviewerBody;
+
+    if (!finalBody && (isCreator || !nextStep.trim())) {
       setFormError(
         isCreator
           ? 'Write a comment or reply before posting.'
@@ -448,20 +563,33 @@ export function ProjectDetail({
       );
       return;
     }
+
+    const detectedMentionIds = users
+      .filter(
+        (u) =>
+          u.id !== currentUser.id &&
+          finalBody.toLowerCase().includes(`@${u.name.toLowerCase()}`)
+      )
+      .map((u) => u.id);
+    const allMentionedIds = Array.from(
+      new Set([...mentionedUserIds, ...detectedMentionIds])
+    );
+
     setSubmitting(true);
     setFormError('');
     try {
       await onSubmitFeedback(project.id, {
-        body: body.trim(),
+        body: finalBody,
         nextStep:
           !isCreator && showNextStep && nextStep.trim()
             ? nextStep.trim()
             : undefined,
         pin: !isCreator ? draftPin || undefined : undefined,
-        mentionedUserIds:
-          mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
+        mentionedUserIds: allMentionedIds.length > 0 ? allMentionedIds : undefined,
       });
       setBody('');
+      setWhatWorks('');
+      setWhatToChange('');
       setMentionedUserIds([]);
       setMentionMatch(null);
       setNextStep('');
@@ -711,6 +839,47 @@ export function ProjectDetail({
                   {project.writingExcerpt}
                 </div>
               </div>
+            )}
+
+            {/* Craft-Native Repo / Live Link Showcase when no image, code, or excerpt */}
+            {!hasImage && !project.codeSnippet && !project.writingExcerpt && project.liveUrl && (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`block rounded-xl p-5 border transition-colors ${
+                  project.craft === 'Frontend Dev'
+                    ? 'bg-[#111827] border-[#1F2937] text-slate-100 hover:border-[#4F46E5]'
+                    : 'bg-[#F8F9FA] border-[#E5E7EB] text-[#111827] hover:border-[#4F46E5]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold mb-1.5 ${
+                        project.craft === 'Frontend Dev'
+                          ? 'text-indigo-300'
+                          : 'text-[#4F46E5]'
+                      }`}
+                    >
+                      {project.craft === 'Frontend Dev' ? (
+                        <Code2 className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <FileText className="w-4 h-4" aria-hidden="true" />
+                      )}
+                      <span>
+                        {project.craft === 'Frontend Dev'
+                          ? 'GitHub Repository / Live Demo'
+                          : 'Linked Work'}
+                      </span>
+                    </div>
+                    <p className="text-sm font-mono truncate">
+                      {project.liveUrl}
+                    </p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 shrink-0 opacity-75" aria-hidden="true" />
+                </div>
+              </a>
             )}
 
             <div className="px-1 min-w-0">
@@ -1186,15 +1355,22 @@ export function ProjectDetail({
             className="bg-white rounded-2xl p-5 border border-[#E5E7EB] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="feedback-body"
-                className="text-sm font-semibold text-[#111827]"
-              >
+              <span className="text-sm font-semibold text-[#111827]">
                 {isCreator ? 'Add a Comment or Reply' : 'Leave Structured Feedback'}
-              </label>
-              <span className="text-xs text-[#6B7280]">
-                {isCreator ? 'Author' : project.craft}
               </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => triggerMentionPicker(isCreator ? 'body' : undefined)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                >
+                  <AtSign className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Mention</span>
+                </button>
+                <span className="text-xs text-[#6B7280]">
+                  {isCreator ? 'Author' : project.craft}
+                </span>
+              </div>
             </div>
 
             {!isCreator && draftPin && (
@@ -1213,92 +1389,273 @@ export function ProjectDetail({
               </div>
             )}
 
-            <div className="relative">
-              <textarea
-                ref={textareaRef}
-                id="feedback-body"
-                rows={isCreator ? 3 : 4}
-                value={body}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setBody(next);
-                  detectMentionAtCursor(next, e.target.selectionStart);
-                }}
-                onClick={(e) =>
-                  detectMentionAtCursor(
-                    e.currentTarget.value,
-                    e.currentTarget.selectionStart
-                  )
-                }
-                onKeyDown={(e) => {
-                  if (!mentionMatch || mentionCandidates.length === 0) return;
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    setMentionIndex((i) => (i + 1) % mentionCandidates.length);
-                  } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    setMentionIndex(
-                      (i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length
-                    );
-                  } else if (e.key === 'Enter' || e.key === 'Tab') {
-                    e.preventDefault();
-                    insertMentionUser(mentionCandidates[mentionIndex]);
-                  } else if (e.key === 'Escape') {
-                    setMentionMatch(null);
+            {isCreator ? (
+              <div className="relative">
+                <textarea
+                  ref={textareaRef}
+                  id="feedback-body"
+                  rows={3}
+                  value={body}
+                  aria-label="Reply or add context"
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setBody(next);
+                    detectMentionAtCursor('body', next, e.target.selectionStart);
+                  }}
+                  onClick={(e) =>
+                    detectMentionAtCursor(
+                      'body',
+                      e.currentTarget.value,
+                      e.currentTarget.selectionStart
+                    )
                   }
-                }}
-                placeholder={
-                  isCreator
-                    ? 'Reply to a reviewer (type @ to mention), or add context...'
-                    : "Answer the creator's question. Add anything else you noticed."
-                }
-                className="w-full px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
-              />
-
-              {mentionMatch && mentionCandidates.length > 0 && (
-                <div
-                  role="listbox"
-                  aria-label="Mention a user"
-                  className="absolute left-0 right-0 mt-1 bg-white rounded-xl border border-[#E5E7EB] shadow-lg overflow-hidden z-30 divide-y divide-[#E5E7EB]"
-                >
-                  {mentionCandidates.map((candidate, idx) => (
-                    <button
-                      key={candidate.id}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === mentionIndex}
-                      onMouseDown={(e) => {
+                  onKeyDown={(e) => {
+                    if (!mentionMatch || mentionMatch.field !== 'body' || mentionCandidates.length === 0) return;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setMentionIndex((i) => (i + 1) % mentionCandidates.length);
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setMentionIndex(
+                        (i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length
+                      );
+                    } else if (e.key === 'Enter' || e.key === 'Tab') {
+                      e.preventDefault();
+                      insertMentionUser(mentionCandidates[mentionIndex]);
+                    } else if (e.key === 'Escape') {
+                      setMentionMatch(null);
+                    }
+                  }}
+                  placeholder="Reply to a reviewer (type @ to mention), or add context..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                />
+                {mentionMatch && mentionMatch.field === 'body' && mentionCandidates.length > 0 && (
+                  <div
+                    role="listbox"
+                    aria-label="Mention a user"
+                    className="absolute left-0 right-0 mt-1 bg-white rounded-xl border border-[#E5E7EB] shadow-lg overflow-hidden z-30 divide-y divide-[#E5E7EB]"
+                  >
+                    {mentionCandidates.map((candidate, idx) => (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === mentionIndex}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          insertMentionUser(candidate);
+                        }}
+                        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                          idx === mentionIndex
+                            ? 'bg-[#EEF2FF] text-[#111827]'
+                            : 'bg-white hover:bg-[#F8F9FA] text-[#111827]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
+                            style={{
+                              backgroundColor: candidate.avatarBg,
+                              color: candidate.avatarText,
+                            }}
+                          >
+                            {candidate.avatarInitials}
+                          </span>
+                          <span className="font-semibold truncate">
+                            {candidate.name}
+                          </span>
+                        </span>
+                        <span className="text-[#6B7280] shrink-0">
+                          {candidate.primaryCraft}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="relative space-y-1">
+                  <label
+                    htmlFor="feedback-works"
+                    className="block text-xs font-medium text-[#111827]"
+                  >
+                    What works
+                  </label>
+                  <textarea
+                    ref={worksRef}
+                    id="feedback-works"
+                    rows={2}
+                    value={whatWorks}
+                    onFocus={() => setActiveMentionField('works')}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setWhatWorks(next);
+                      detectMentionAtCursor('works', next, e.target.selectionStart);
+                    }}
+                    onClick={(e) =>
+                      detectMentionAtCursor(
+                        'works',
+                        e.currentTarget.value,
+                        e.currentTarget.selectionStart
+                      )
+                    }
+                    onKeyDown={(e) => {
+                      if (!mentionMatch || mentionMatch.field !== 'works' || mentionCandidates.length === 0) return;
+                      if (e.key === 'ArrowDown') {
                         e.preventDefault();
-                        insertMentionUser(candidate);
-                      }}
-                      className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
-                        idx === mentionIndex
-                          ? 'bg-[#EEF2FF] text-[#111827]'
-                          : 'bg-white hover:bg-[#F8F9FA] text-[#111827]'
-                      }`}
+                        setMentionIndex((i) => (i + 1) % mentionCandidates.length);
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setMentionIndex(
+                          (i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length
+                        );
+                      } else if (e.key === 'Enter' || e.key === 'Tab') {
+                        e.preventDefault();
+                        insertMentionUser(mentionCandidates[mentionIndex]);
+                      } else if (e.key === 'Escape') {
+                        setMentionMatch(null);
+                      }
+                    }}
+                    placeholder="What feels clear or strong so far?"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                  />
+                  {mentionMatch && mentionMatch.field === 'works' && mentionCandidates.length > 0 && (
+                    <div
+                      role="listbox"
+                      aria-label="Mention a user"
+                      className="absolute left-0 right-0 mt-1 bg-white rounded-xl border border-[#E5E7EB] shadow-lg overflow-hidden z-30 divide-y divide-[#E5E7EB]"
                     >
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
-                          style={{
-                            backgroundColor: candidate.avatarBg,
-                            color: candidate.avatarText,
+                      {mentionCandidates.map((candidate, idx) => (
+                        <button
+                          key={candidate.id}
+                          type="button"
+                          role="option"
+                          aria-selected={idx === mentionIndex}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            insertMentionUser(candidate);
                           }}
+                          className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                            idx === mentionIndex
+                              ? 'bg-[#EEF2FF] text-[#111827]'
+                              : 'bg-white hover:bg-[#F8F9FA] text-[#111827]'
+                          }`}
                         >
-                          {candidate.avatarInitials}
-                        </span>
-                        <span className="font-semibold truncate">
-                          {candidate.name}
-                        </span>
-                      </span>
-                      <span className="text-[#6B7280] shrink-0">
-                        {candidate.primaryCraft}
-                      </span>
-                    </button>
-                  ))}
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
+                              style={{
+                                backgroundColor: candidate.avatarBg,
+                                color: candidate.avatarText,
+                              }}
+                            >
+                              {candidate.avatarInitials}
+                            </span>
+                            <span className="font-semibold truncate">
+                              {candidate.name}
+                            </span>
+                          </span>
+                          <span className="text-[#6B7280] shrink-0">
+                            {candidate.primaryCraft}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+
+                <div className="relative space-y-1">
+                  <label
+                    htmlFor="feedback-change"
+                    className="block text-xs font-medium text-[#111827]"
+                  >
+                    What would you change
+                  </label>
+                  <textarea
+                    ref={changeRef}
+                    id="feedback-change"
+                    rows={3}
+                    value={whatToChange}
+                    onFocus={() => setActiveMentionField('change')}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setWhatToChange(next);
+                      detectMentionAtCursor('change', next, e.target.selectionStart);
+                    }}
+                    onClick={(e) =>
+                      detectMentionAtCursor(
+                        'change',
+                        e.currentTarget.value,
+                        e.currentTarget.selectionStart
+                      )
+                    }
+                    onKeyDown={(e) => {
+                      if (!mentionMatch || mentionMatch.field !== 'change' || mentionCandidates.length === 0) return;
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setMentionIndex((i) => (i + 1) % mentionCandidates.length);
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setMentionIndex(
+                          (i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length
+                        );
+                      } else if (e.key === 'Enter' || e.key === 'Tab') {
+                        e.preventDefault();
+                        insertMentionUser(mentionCandidates[mentionIndex]);
+                      } else if (e.key === 'Escape') {
+                        setMentionMatch(null);
+                      }
+                    }}
+                    placeholder="Answer the creator's question and share anything else you noticed (type @ to mention)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                  />
+                  {mentionMatch && mentionMatch.field === 'change' && mentionCandidates.length > 0 && (
+                    <div
+                      role="listbox"
+                      aria-label="Mention a user"
+                      className="absolute left-0 right-0 mt-1 bg-white rounded-xl border border-[#E5E7EB] shadow-lg overflow-hidden z-30 divide-y divide-[#E5E7EB]"
+                    >
+                      {mentionCandidates.map((candidate, idx) => (
+                        <button
+                          key={candidate.id}
+                          type="button"
+                          role="option"
+                          aria-selected={idx === mentionIndex}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            insertMentionUser(candidate);
+                          }}
+                          className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                            idx === mentionIndex
+                              ? 'bg-[#EEF2FF] text-[#111827]'
+                              : 'bg-white hover:bg-[#F8F9FA] text-[#111827]'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
+                              style={{
+                                backgroundColor: candidate.avatarBg,
+                                color: candidate.avatarText,
+                              }}
+                            >
+                              {candidate.avatarInitials}
+                            </span>
+                            <span className="font-semibold truncate">
+                              {candidate.name}
+                            </span>
+                          </span>
+                          <span className="text-[#6B7280] shrink-0">
+                            {candidate.primaryCraft}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {!isCreator && (
               !showNextStep ? (
@@ -1530,11 +1887,7 @@ export function ProjectDetail({
                     </div>
 
                     {/* Critique / Comment Body with Safe Highlighted @Mentions */}
-                    {fb.body && (
-                      <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line break-words">
-                        {renderTextWithMentions(fb.body, users, onOpenProfile)}
-                      </p>
-                    )}
+                    {fb.body && renderFeedbackBody(fb.body, users, onOpenProfile)}
 
                     {/* Suggested Next Step (only for reviewer feedback) */}
                     {!isAuthorComment && fb.nextStep && (

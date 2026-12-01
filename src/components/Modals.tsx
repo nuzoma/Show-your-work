@@ -475,6 +475,7 @@ export function PostProjectModal({
   // Progressive disclosure toggles
   const [showDetails, setShowDetails] = useState(false);
   const [showReviewers, setShowReviewers] = useState(false);
+  const [showOptionalImage, setShowOptionalImage] = useState(false);
 
   // AI description helper state
   const [improvingDesc, setImprovingDesc] = useState(false);
@@ -501,6 +502,9 @@ export function PostProjectModal({
   function handleCraftChange(nextCraft: Craft) {
     setCraft(nextCraft);
     const nextIsVisual = VISUAL_CRAFTS.includes(nextCraft);
+    if (!nextIsVisual) {
+      setShowOptionalImage(false);
+    }
     if (!hasCustomImage) {
       if (nextIsVisual) {
         const matched = SAMPLE_SHOWCASES.find((s) => s.craft === nextCraft);
@@ -611,11 +615,12 @@ export function PostProjectModal({
     e.preventDefault();
     const hasWork = Boolean(
       imageUrl.trim() ||
+        liveUrl.trim() ||
         (craft === 'Frontend Dev' && codeSnippet.trim()) ||
         (craft === 'Product Writing' && writingExcerpt.trim())
     );
     if (!hasWork || !title.trim() || !pinnedQuestion.trim()) {
-      setError('Please add your work, a project title, and what feedback you want.');
+      setError('Please add a title, what feedback you want, and your work.');
       return;
     }
     setSubmitting(true);
@@ -668,6 +673,24 @@ export function PostProjectModal({
           .map((a) => a.badgeLabel || a.title)
       : [];
 
+  const workHint =
+    craft === 'Frontend Dev'
+      ? 'GitHub repo, live demo, or code'
+      : craft === 'Product Writing'
+      ? 'Copy excerpt or document link'
+      : 'An image or screenshot';
+
+  const questionPlaceholder =
+    craft === 'UI/UX'
+      ? 'Is the main action obvious?'
+      : craft === 'Frontend Dev'
+      ? 'Does this state logic handle edge cases cleanly?'
+      : craft === 'Product Writing'
+      ? 'Does this copy make the next step clear?'
+      : craft === 'Brand Design'
+      ? 'Does the visual direction fit the audience?'
+      : 'Does the focal subject read clearly at small sizes?';
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
@@ -698,57 +721,165 @@ export function PostProjectModal({
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto px-5 pb-5 pt-2 space-y-4 min-w-0"
         >
-          {/* 1. Upload Area: Add your work */}
+          {/* 1. Title field */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="proj-title"
+              className="block text-sm font-medium text-[#111827]"
+            >
+              Project title
+            </label>
+            <input
+              id="proj-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Project title"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              required
+            />
+          </div>
+
+          {/* 2. Craft as a single-line select */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="proj-craft"
+              className="block text-sm font-medium text-[#111827]"
+            >
+              Craft
+            </label>
+            <select
+              id="proj-craft"
+              value={craft}
+              onChange={(e) => handleCraftChange(e.target.value as Craft)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+            >
+              {CRAFTS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 3. Feedback question */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="proj-question"
+              className="block text-sm font-medium text-[#111827]"
+            >
+              What feedback do you want?
+            </label>
+            <input
+              id="proj-question"
+              type="text"
+              value={pinnedQuestion}
+              onChange={(e) => setPinnedQuestion(e.target.value)}
+              placeholder={questionPlaceholder}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              required
+            />
+            <p className="text-xs text-[#6B7280]">
+              Reviewers may also mention anything else they notice.
+            </p>
+          </div>
+
+          {/* 4. Add your work (last main section, tailored to selected craft) */}
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-medium text-[#111827]">
                 Add your work
               </span>
-              <span className="text-xs text-[#6B7280]">
-                An image, code or writing
-              </span>
+              <span className="text-xs text-[#6B7280]">{workHint}</span>
             </div>
 
-            <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8F9FA]/70 p-3.5 space-y-3">
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]/70 p-3.5 space-y-3">
               {craft === 'Frontend Dev' && (
-                <textarea
-                  id="proj-code"
-                  rows={4}
-                  value={codeSnippet}
-                  onChange={(e) => setCodeSnippet(e.target.value)}
-                  aria-label="Code snippet"
-                  placeholder="Paste the component, hook, or code you want reviewed..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white font-mono text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
-                />
+                <>
+                  <input
+                    id="proj-repo-link"
+                    type="url"
+                    value={liveUrl}
+                    onChange={(e) => setLiveUrl(e.target.value)}
+                    aria-label="GitHub repository or live demo URL"
+                    placeholder="GitHub repo or live demo URL (https://github.com/...)"
+                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  />
+                  <textarea
+                    id="proj-code"
+                    rows={3}
+                    value={codeSnippet}
+                    onChange={(e) => setCodeSnippet(e.target.value)}
+                    aria-label="Code snippet"
+                    placeholder="Paste a component, hook, or code snippet (optional if you added a link)..."
+                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white font-mono text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                  />
+                </>
               )}
 
               {craft === 'Product Writing' && (
-                <textarea
-                  id="proj-writing"
-                  rows={4}
-                  value={writingExcerpt}
-                  onChange={(e) => setWritingExcerpt(e.target.value)}
-                  aria-label="Writing excerpt"
-                  placeholder="Paste the copy, headline, or section you want reviewed..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
-                />
+                <>
+                  <textarea
+                    id="proj-writing"
+                    rows={4}
+                    value={writingExcerpt}
+                    onChange={(e) => setWritingExcerpt(e.target.value)}
+                    aria-label="Writing excerpt"
+                    placeholder="Paste the copy, headline, or section you want reviewed..."
+                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                  />
+                  <input
+                    id="proj-doc-link"
+                    type="url"
+                    value={liveUrl}
+                    onChange={(e) => setLiveUrl(e.target.value)}
+                    aria-label="Document or article URL"
+                    placeholder="Google Doc, Notion, or article link (optional)"
+                    className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  />
+                </>
               )}
 
-              <div className="flex items-start gap-3">
-                {imageUrl && (
-                  <div className="w-20 h-16 rounded-lg overflow-hidden bg-white border border-[#E5E7EB] shrink-0">
-                    <img
-                      src={imageUrl}
-                      alt="Project preview"
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                )}
+              {!isVisualCraft && (
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowOptionalImage((v) => !v)}
+                    className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                  >
+                    {showOptionalImage || imageUrl
+                      ? 'Hide screenshot'
+                      : '+ Attach screenshot (optional)'}
+                  </button>
+                </div>
+              )}
 
-                <div className="flex-1 min-w-0 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-xs font-medium text-[#111827] hover:bg-[#F3F4F6] cursor-pointer transition-colors shrink-0">
+              {(isVisualCraft || showOptionalImage || Boolean(imageUrl)) && (
+                <div className="space-y-2.5">
+                  {imageUrl && (
+                    <div className="relative rounded-lg overflow-hidden bg-white border border-[#E5E7EB]">
+                      <img
+                        src={imageUrl}
+                        alt="Project preview"
+                        className="w-full h-32 object-cover block"
+                        referrerPolicy="no-referrer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageUrl('');
+                          setHasCustomImage(true);
+                        }}
+                        aria-label="Remove image"
+                        className="absolute top-2 right-2 px-2 py-1 rounded-md bg-white/90 text-[#111827] hover:bg-white text-[11px] font-medium shadow-sm border border-[#E5E7EB] cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <label className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] text-xs font-medium text-[#111827] hover:bg-[#F3F4F6] cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Upload image</span>
                       <input
@@ -767,25 +898,13 @@ export function PostProjectModal({
                       }}
                       aria-label="Image URL"
                       placeholder="or paste image URL"
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                      className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                     />
-                    {imageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setImageUrl('');
-                          setHasCustomImage(true);
-                        }}
-                        aria-label="Clear image"
-                        className="p-1 text-[#6B7280] hover:text-[#111827] cursor-pointer shrink-0"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                   </div>
 
                   {isVisualCraft && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-[#6B7280] mr-0.5">Samples:</span>
                       {SAMPLE_SHOWCASES.map((sample) => (
                         <button
                           key={sample.label}
@@ -806,61 +925,8 @@ export function PostProjectModal({
                     </div>
                   )}
                 </div>
-              </div>
+              )}
             </div>
-          </div>
-
-          {/* 2. Title field */}
-          <div>
-            <input
-              id="proj-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              aria-label="Project title"
-              placeholder="Project title"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-              required
-            />
-          </div>
-
-          {/* 3. Craft as a single-line select */}
-          <div>
-            <select
-              id="proj-craft"
-              aria-label="Craft"
-              value={craft}
-              onChange={(e) => handleCraftChange(e.target.value as Craft)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-            >
-              {CRAFTS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 4. Feedback question */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="proj-question"
-              className="block text-sm font-medium text-[#111827]"
-            >
-              What feedback do you want?
-            </label>
-            <input
-              id="proj-question"
-              type="text"
-              value={pinnedQuestion}
-              onChange={(e) => setPinnedQuestion(e.target.value)}
-              placeholder="Is the main action obvious?"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-              required
-            />
-            <p className="text-xs text-[#6B7280]">
-              Reviewers may also mention anything else they notice.
-            </p>
           </div>
 
           {/* 5. Two small text links */}
@@ -950,22 +1016,24 @@ export function PostProjectModal({
                 )}
               </div>
 
-              <div>
-                <label
-                  htmlFor="proj-link"
-                  className="block text-xs font-medium text-[#111827] mb-1"
-                >
-                  Link (optional)
-                </label>
-                <input
-                  id="proj-link"
-                  type="url"
-                  value={liveUrl}
-                  onChange={(e) => setLiveUrl(e.target.value)}
-                  placeholder={craftPrompts.linkPlaceholder}
-                  className="w-full px-3.5 py-2 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                />
-              </div>
+              {isVisualCraft && (
+                <div>
+                  <label
+                    htmlFor="proj-link"
+                    className="block text-xs font-medium text-[#111827] mb-1"
+                  >
+                    Link (optional)
+                  </label>
+                  <input
+                    id="proj-link"
+                    type="url"
+                    value={liveUrl}
+                    onChange={(e) => setLiveUrl(e.target.value)}
+                    placeholder={craftPrompts.linkPlaceholder}
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  />
+                </div>
+              )}
             </div>
           )}
 

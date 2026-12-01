@@ -278,7 +278,10 @@ async function startServer() {
       return;
     }
     const hasWork = Boolean(
-      imageUrl?.trim() || codeSnippet?.trim() || writingExcerpt?.trim()
+      imageUrl?.trim() ||
+        liveUrl?.trim() ||
+        codeSnippet?.trim() ||
+        writingExcerpt?.trim()
     );
     if (!hasWork || !title?.trim() || !pinnedQuestion?.trim()) {
       res.status(400).json({
