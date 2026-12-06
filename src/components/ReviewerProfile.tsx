@@ -167,7 +167,7 @@ export function ReviewerProfile({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          <span>Back</span>
+          <span>Back to Feed</span>
         </button>
 
         {isOwnProfile && (
@@ -645,104 +645,6 @@ export function ReviewerProfile({
           onClose={() => setShareTarget({ open: false, achievement: null })}
         />
       )}
-    </main>
-  );
-}
-
-interface ReviewersDirectoryProps {
-  users: User[];
-  projects: Project[];
-  feedback: Feedback[];
-  onOpenProfile: (userId: string) => void;
-}
-
-export function ReviewersDirectory({
-  users,
-  projects,
-  feedback,
-  onOpenProfile,
-}: ReviewersDirectoryProps) {
-  const rankedUsers = useMemo(() => {
-    return users
-      .map((u) => ({
-        user: u,
-        summary: computeReviewerSummary(u.id, u.primaryCraft, projects, feedback),
-      }))
-      .sort((a, b) => b.summary.totalPoints - a.summary.totalPoints);
-  }, [users, projects, feedback]);
-
-  return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="max-w-2xl mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-[#111827] [text-wrap:balance]">
-          Verified Reviewers
-        </h1>
-        <p className="mt-2 text-base text-[#6B7280]">
-          Reputation is earned strictly when creators mark feedback as helpful or work-improving—never from likes or followers.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {rankedUsers.map(({ user, summary }) => (
-          <button
-            key={user.id}
-            type="button"
-            onClick={() => onOpenProfile(user.id)}
-            className="min-w-0 text-left bg-white rounded-2xl p-5 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
-          >
-            <div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold shrink-0"
-                    style={{
-                      backgroundColor: user.avatarBg,
-                      color: user.avatarText,
-                    }}
-                  >
-                    {user.avatarInitials}
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-[#111827] truncate">
-                      {user.name}
-                    </h2>
-                    <p className="text-xs text-[#6B7280] truncate">
-                      {user.role}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <LevelBadge
-                  level={summary.topCraft.level}
-                  craft={summary.topCraft.craft}
-                />
-              </div>
-
-              <p className="mt-3 text-sm text-[#6B7280] line-clamp-2 leading-relaxed">
-                {user.bio}
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#6B7280] tabular-nums">
-              <span>
-                <strong className="text-[#111827] font-semibold">
-                  {summary.totalPoints}
-                </strong>{' '}
-                total pts
-              </span>
-              <span>
-                <strong className="text-[#111827] font-semibold">
-                  {summary.uniqueCreatorsHelped}
-                </strong>{' '}
-                {summary.uniqueCreatorsHelped === 1 ? 'person helped' : 'people helped'}
-              </span>
-              <span className="text-[#4F46E5] font-semibold">View →</span>
-            </div>
-          </button>
-        ))}
-      </div>
     </main>
   );
 }

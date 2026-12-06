@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { ReviewerAchievement, ReviewerSummary, User } from '../src/types';
+import { ReviewerAchievement, ReviewerSummary, User } from '../../src/types';
 
 function escapeHtml(text: string): string {
   return text

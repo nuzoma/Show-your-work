@@ -1,8 +1,8 @@
-import { Feedback, Notification, Project, User } from '../src/types';
+import { Feedback, Notification, Project, User } from '../../src/types';
 import {
   computeReviewerAchievements,
   computeReviewerSummary,
-} from '../src/utils/reputation';
+} from '../../src/utils/reputation';
 
 export interface StoreData {
   users: User[];
