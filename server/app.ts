@@ -2,7 +2,6 @@ import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { DIST_DIR, IS_PRODUCTION, JSON_BODY_LIMIT } from './config/env';
-import { ensureStore } from './db/store';
 import { errorHandler } from './middleware/errorHandler';
 import apiRoutes from './routes';
 
@@ -13,9 +12,6 @@ import apiRoutes from './routes';
 export async function createApp() {
   const app = express();
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
-
-  // Make sure the data file exists before the first request.
-  ensureStore();
 
   app.use('/api', apiRoutes);
   app.use(errorHandler);

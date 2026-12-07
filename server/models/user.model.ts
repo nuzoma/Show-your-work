@@ -1,38 +1,95 @@
+import { asc, eq, sql } from 'drizzle-orm';
 import type { User } from '../../src/types';
-import type { StoreData } from '../db/store';
+import { db, Executor } from '../db/client';
+import { toUser, userToRow } from '../db/mappers';
+import { users } from '../db/schema';
 
 export type { User } from '../../src/types';
 
-/** Data access for the `users` collection of the store. */
+/** Fields of a user that can change after sign-up. */
+export type UserChanges = Partial<Omit<User, 'id' | 'joinedAt'>>;
+
+/** Data access for the `users` table. Lists are oldest first (join order). */
 export const UserModel = {
-  all(store: StoreData): User[] {
-    return store.users;
+  async all(exec: Executor = db): Promise<User[]> {
+    const rows = await exec.select().from(users).orderBy(asc(users.joinedAt), asc(users.id));
+    return rows.map(toUser);
   },
 
-  count(store: StoreData): number {
-    return store.users.length;
-  },
-
-  findById(store: StoreData, id: string | undefined): User | undefined {
-    return store.users.find((u) => u.id === id);
+  /** With `forUpdate`, locks the row until the transaction ends. */
+  async findById(
+    id: string | undefined,
+    exec: Executor = db,
+    options: { forUpdate?: boolean } = {}
+  ): Promise<User | undefined> {
+    if (!id) return undefined;
+    const query = exec.select().from(users).where(eq(users.id, id)).limit(1);
+    const [row] = options.forUpdate ? await query.for('update') : await query;
+    return row ? toUser(row) : undefined;
   },
 
   /** Case-insensitive lookup by display name. */
-  findByName(store: StoreData, name: string): User | undefined {
-    const needle = name.toLowerCase();
-    return store.users.find((u) => u.name.toLowerCase() === needle);
+  async findByName(name: string, exec: Executor = db): Promise<User | undefined> {
+    const [row] = await exec
+      .select()
+      .from(users)
+      .where(sql`lower(${users.name}) = lower(${name})`)
+      .orderBy(asc(users.joinedAt), asc(users.id))
+      .limit(1);
+    return row ? toUser(row) : undefined;
   },
 
-  exists(store: StoreData, id: string | undefined): boolean {
-    return store.users.some((u) => u.id === id);
+  async exists(id: string | undefined, exec: Executor = db): Promise<boolean> {
+    if (!id) return false;
+    const [row] = await exec
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+    return Boolean(row);
   },
 
-  idSet(store: StoreData): Set<string> {
-    return new Set(store.users.map((u) => u.id));
+  async idSet(exec: Executor = db): Promise<Set<string>> {
+    const rows = await exec.select({ id: users.id }).from(users);
+    return new Set(rows.map((r) => r.id));
   },
 
-  insert(store: StoreData, user: User): User {
-    store.users.push(user);
-    return user;
+  async count(exec: Executor = db): Promise<number> {
+    const [row] = await exec.select({ n: sql<number>`count(*)::int` }).from(users);
+    return row?.n ?? 0;
+  },
+
+  async insert(user: User, exec: Executor = db): Promise<User> {
+    const [row] = await exec.insert(users).values(userToRow(user)).returning();
+    return toUser(row);
+  },
+
+  /**
+   * Applies the given changes and returns the updated user.
+   * A key present with value undefined clears a nullable column (email).
+   */
+  async update(id: string, changes: UserChanges, exec: Executor = db): Promise<User> {
+    const set: Partial<typeof users.$inferInsert> = {};
+    if ('name' in changes) set.name = changes.name;
+    if ('email' in changes) set.email = changes.email ?? null;
+    if ('emailNotifications' in changes) set.emailNotifications = changes.emailNotifications;
+    if ('unlockedAchievementIds' in changes) {
+      set.unlockedAchievementIds = changes.unlockedAchievementIds ?? [];
+    }
+    if ('role' in changes) set.role = changes.role;
+    if ('bio' in changes) set.bio = changes.bio;
+    if ('primaryCraft' in changes) set.primaryCraft = changes.primaryCraft;
+    if ('avatarInitials' in changes) set.avatarInitials = changes.avatarInitials;
+    if ('avatarBg' in changes) set.avatarBg = changes.avatarBg;
+    if ('avatarText' in changes) set.avatarText = changes.avatarText;
+
+    if (Object.keys(set).length === 0) {
+      const current = await UserModel.findById(id, exec);
+      if (!current) throw new Error(`User ${id} not found`);
+      return current;
+    }
+    const [row] = await exec.update(users).set(set).where(eq(users.id, id)).returning();
+    return toUser(row);
   },
 };
+

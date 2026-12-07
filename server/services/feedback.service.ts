@@ -1,8 +1,9 @@
+import type { ReviewerAchievement, ReviewerSummary } from '../../src/types';
 import {
   computeReviewerAchievements,
   computeReviewerSummary,
 } from '../../src/utils/reputation';
-import { ensureStore, saveStore, StoreData } from '../db/store';
+import { db, Executor, Transaction } from '../db/client';
 import {
   Feedback,
   FeedbackMark,
@@ -12,7 +13,7 @@ import {
 import { Project, ProjectModel } from '../models/project.model';
 import { User, UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
-import { createId } from '../utils/ids';
+import { createUniqueId } from '../utils/ids';
 import { sendAchievementEmail } from './mail.service';
 import { addNotification } from './notification.service';
 
@@ -24,8 +25,8 @@ export interface CreateFeedbackInput {
   mentionedUserIds?: string[];
 }
 
-function findFeedbackOr404(store: StoreData, id: string): Feedback {
-  const fb = FeedbackModel.findById(store, id);
+async function findFeedbackOr404(id: string, exec: Executor = db): Promise<Feedback> {
+  const fb = await FeedbackModel.findById(id, exec);
   if (!fb) {
     throw new HttpError(404, 'Feedback not found.');
   }
@@ -54,19 +55,18 @@ function sanitizePin(pin: CreateFeedbackInput['pin']): FeedbackPin | undefined {
  * tokens in the body. Never includes the author of the comment.
  */
 function detectMentions(
-  store: StoreData,
+  users: User[],
   authorId: string,
   body: string,
   mentionedUserIds: unknown
 ): string[] {
-  const users = UserModel.all(store);
   const bodyLower = body.toLowerCase();
   const detected = new Set<string>();
-  const userMap = new Map(users.map((u) => [u.id, u]));
+  const userIds = new Set(users.map((u) => u.id));
 
   if (Array.isArray(mentionedUserIds)) {
     for (const uid of mentionedUserIds) {
-      if (typeof uid === 'string' && uid !== authorId && userMap.has(uid)) {
+      if (typeof uid === 'string' && uid !== authorId && userIds.has(uid)) {
         detected.add(uid);
       }
     }
@@ -80,13 +80,15 @@ function detectMentions(
   return Array.from(detected);
 }
 
-export function createFeedback(projectId: string, input: CreateFeedbackInput): Feedback {
-  const store = ensureStore();
-  const project = ProjectModel.findById(store, projectId);
+export async function createFeedback(
+  projectId: string,
+  input: CreateFeedbackInput
+): Promise<Feedback> {
+  const project = await ProjectModel.findById(projectId);
   if (!project) {
     throw new HttpError(404, 'Project not found.');
   }
-  const reviewer = UserModel.findById(store, input.reviewerId);
+  const reviewer = await UserModel.findById(input.reviewerId);
   if (!reviewer) {
     throw new HttpError(401, 'Please sign in to leave feedback.');
   }
@@ -105,11 +107,16 @@ export function createFeedback(projectId: string, input: CreateFeedbackInput): F
   }
 
   const validPin = isAuthorComment ? undefined : sanitizePin(input.pin);
-  const finalMentions = detectMentions(store, reviewer.id, cleanBody, input.mentionedUserIds);
+  const finalMentions = detectMentions(
+    await UserModel.all(),
+    reviewer.id,
+    cleanBody,
+    input.mentionedUserIds
+  );
   const nowIso = new Date().toISOString();
 
   const newFeedback: Feedback = {
-    id: createId('fb'),
+    id: createUniqueId('fb'),
     projectId: project.id,
     reviewerId: reviewer.id,
     craft: project.craft,
@@ -123,100 +130,111 @@ export function createFeedback(projectId: string, input: CreateFeedbackInput): F
     createdAt: nowIso,
   };
 
-  FeedbackModel.prepend(store, newFeedback);
-
-  for (const recipientId of finalMentions) {
-    addNotification(store, {
-      recipientId,
-      actorId: reviewer.id,
-      type: 'mention',
-      projectId: project.id,
-      feedbackId: newFeedback.id,
-      message: `${reviewer.name} mentioned you on “${project.title}”.`,
-      createdAt: nowIso,
-    });
-  }
-
-  saveStore(store);
-  return newFeedback;
-}
-
-/** Achievement ids the reviewer already had before the current change. */
-function getPreviouslyUnlocked(store: StoreData, reviewer: User): Set<string> {
-  if (Array.isArray(reviewer.unlockedAchievementIds)) {
-    return new Set(reviewer.unlockedAchievementIds);
-  }
-  // Older users have no stored list: work it out from their current marks.
-  const prevSummary = computeReviewerSummary(
-    reviewer.id,
-    reviewer.primaryCraft,
-    store.projects,
-    store.feedback
-  );
-  return new Set(
-    computeReviewerAchievements(prevSummary)
-      .filter((a) => a.unlocked)
-      .map((a) => a.id)
-  );
+  return db.transaction(async (tx) => {
+    const saved = await FeedbackModel.insert(newFeedback, tx);
+    for (const recipientId of finalMentions) {
+      await addNotification(
+        {
+          recipientId,
+          actorId: reviewer.id,
+          type: 'mention',
+          projectId: project.id,
+          feedbackId: saved.id,
+          message: `${reviewer.name} mentioned you on “${project.title}”.`,
+          createdAt: nowIso,
+        },
+        tx
+      );
+    }
+    return saved;
+  });
 }
 
 /**
- * Records newly unlocked achievements on the reviewer, notifies them and
- * emails them. Returns the titles of the achievements unlocked.
+ * The reviewer's reputation summary, loading only their own feedback and the
+ * projects it belongs to (all computeReviewerSummary needs).
+ */
+async function loadReviewerSummary(reviewer: User, exec: Executor): Promise<ReviewerSummary> {
+  const reviewerFeedback = await FeedbackModel.findByReviewer(reviewer.id, exec);
+  const projectIds = Array.from(new Set(reviewerFeedback.map((f) => f.projectId)));
+  const reviewedProjects = await ProjectModel.findByIds(projectIds, exec);
+  return computeReviewerSummary(
+    reviewer.id,
+    reviewer.primaryCraft,
+    reviewedProjects,
+    reviewerFeedback
+  );
+}
+
+interface AchievementEmail {
+  recipient: User;
+  achievement: ReviewerAchievement;
+  summary: ReviewerSummary;
+  projectTitle: string;
+}
+
+/**
+ * Records newly unlocked achievements on the reviewer and notifies them.
+ * Returns the unlocked titles and the emails to send once the transaction commits.
  */
 async function awardNewAchievements(
-  store: StoreData,
+  tx: Transaction,
   reviewer: User,
-  previouslyUnlocked: Set<string>,
   project: Project,
   fb: Feedback,
   actorId: string | undefined
-): Promise<string[]> {
-  const nextSummary = computeReviewerSummary(
-    reviewer.id,
-    reviewer.primaryCraft,
-    store.projects,
-    store.feedback
-  );
+): Promise<{ titles: string[]; emails: AchievementEmail[] }> {
+  const previouslyUnlocked = new Set(reviewer.unlockedAchievementIds ?? []);
+  const nextSummary = await loadReviewerSummary(reviewer, tx);
   const newlyUnlocked = computeReviewerAchievements(nextSummary).filter(
     (a) => a.unlocked && !previouslyUnlocked.has(a.id)
   );
-  if (newlyUnlocked.length === 0) return [];
+  if (newlyUnlocked.length === 0) return { titles: [], emails: [] };
 
-  reviewer.unlockedAchievementIds = Array.from(
-    new Set([...previouslyUnlocked, ...newlyUnlocked.map((a) => a.id)])
+  const updatedReviewer = await UserModel.update(
+    reviewer.id,
+    {
+      unlockedAchievementIds: Array.from(
+        new Set([...previouslyUnlocked, ...newlyUnlocked.map((a) => a.id)])
+      ),
+    },
+    tx
   );
-  const actor = UserModel.findById(store, actorId);
+  const actor = await UserModel.findById(actorId, tx);
   const nowIso = new Date().toISOString();
-  const unlockedTitles: string[] = [];
 
+  const titles: string[] = [];
+  const emails: AchievementEmail[] = [];
   for (const ach of newlyUnlocked) {
-    unlockedTitles.push(ach.title);
-    addNotification(store, {
-      recipientId: reviewer.id,
-      actorId: project.authorId,
-      type: 'achievement',
-      projectId: project.id,
-      feedbackId: fb.id,
-      message: `Achievement unlocked: “${ach.title}” — ${
-        actor?.name || 'A creator'
-      } marked your review on “${project.title}”.`,
-      createdAt: nowIso,
-    });
-
-    await sendAchievementEmail({
-      recipient: reviewer,
+    titles.push(ach.title);
+    await addNotification(
+      {
+        recipientId: reviewer.id,
+        actorId: project.authorId,
+        type: 'achievement',
+        projectId: project.id,
+        feedbackId: fb.id,
+        message: `Achievement unlocked: “${ach.title}” — ${
+          actor?.name || 'A creator'
+        } marked your review on “${project.title}”.`,
+        createdAt: nowIso,
+      },
+      tx
+    );
+    emails.push({
+      recipient: updatedReviewer,
       achievement: ach,
       summary: nextSummary,
       projectTitle: project.title,
     });
   }
-  return unlockedTitles;
+  return { titles, emails };
 }
 
 /**
  * The project creator marks a review as helpful/improved (or clears the mark).
  * This is what earns reviewers reputation and can unlock achievements.
+ * Achievement emails are sent after the transaction commits, before responding.
  */
 export async function markFeedback(
   id: string,
@@ -227,81 +245,65 @@ export async function markFeedback(
     throw new HttpError(400, 'Mark must be helpful, improved, or null.');
   }
 
-  const store = ensureStore();
-  const fb = findFeedbackOr404(store, id);
-  const project = ProjectModel.findById(store, fb.projectId);
-  if (!project || project.authorId !== actorId) {
-    throw new HttpError(403, 'Only the project creator can mark feedback.');
-  }
-  if (fb.reviewerId === actorId) {
-    throw new HttpError(400, 'Creators cannot mark their own comments.');
-  }
+  const result = await db.transaction(async (tx) => {
+    const fb = await findFeedbackOr404(id, tx);
+    const project = await ProjectModel.findById(fb.projectId, tx);
+    if (!project || project.authorId !== actorId) {
+      throw new HttpError(403, 'Only the project creator can mark feedback.');
+    }
+    if (fb.reviewerId === actorId) {
+      throw new HttpError(400, 'Creators cannot mark their own comments.');
+    }
 
-  const reviewer = UserModel.findById(store, fb.reviewerId);
-  // Capture baseline unlocked achievements before applying the new mark
-  const previouslyUnlocked = reviewer ? getPreviouslyUnlocked(store, reviewer) : null;
+    // Lock the reviewer row so concurrent marks can't both award the same achievement.
+    const reviewer = await UserModel.findById(fb.reviewerId, tx, { forUpdate: true });
+    const updated = await FeedbackModel.setMark(fb.id, mark, tx);
 
-  if (mark === null) {
-    fb.mark = null;
-    delete fb.markedAt;
-  } else {
-    fb.mark = mark;
-    fb.markedAt = new Date().toISOString();
-  }
+    if (mark === null || !reviewer) {
+      return { feedback: updated, titles: [] as string[], emails: [] as AchievementEmail[] };
+    }
+    const { titles, emails } = await awardNewAchievements(tx, reviewer, project, updated, actorId);
+    return { feedback: updated, titles, emails };
+  });
 
-  let unlockedAchievements: string[] = [];
-  if (mark !== null && reviewer && previouslyUnlocked) {
-    unlockedAchievements = await awardNewAchievements(
-      store,
-      reviewer,
-      previouslyUnlocked,
-      project,
-      fb,
-      actorId
-    );
+  for (const email of result.emails) {
+    await sendAchievementEmail(email);
   }
 
-  saveStore(store);
-  return { feedback: fb, unlockedAchievements };
+  return { feedback: result.feedback, unlockedAchievements: result.titles };
 }
 
-export function setFeedbackHidden(
+export async function setFeedbackHidden(
   id: string,
   actorId: string | undefined,
   hidden: boolean | undefined
-): Feedback {
-  const store = ensureStore();
-  const fb = findFeedbackOr404(store, id);
-  const project = ProjectModel.findById(store, fb.projectId);
+): Promise<Feedback> {
+  const fb = await findFeedbackOr404(id);
+  const project = await ProjectModel.findById(fb.projectId);
   if (!project || project.authorId !== actorId) {
     throw new HttpError(403, 'Only the project creator can hide comments.');
   }
 
-  fb.hidden = Boolean(hidden);
-  saveStore(store);
-  return fb;
+  return FeedbackModel.setHidden(id, Boolean(hidden));
 }
 
 /** Any signed-in user can report a comment once; repeat reports are ignored. */
-export function reportFeedback(
+export async function reportFeedback(
   id: string,
   reporterId: string | undefined,
   reason: string | undefined
-): Feedback {
-  const store = ensureStore();
-  const fb = findFeedbackOr404(store, id);
-  if (!reporterId || !UserModel.exists(store, reporterId)) {
+): Promise<Feedback> {
+  const fb = await findFeedbackOr404(id);
+  if (!reporterId || !(await UserModel.exists(reporterId))) {
     throw new HttpError(401, 'Please sign in to report a comment.');
   }
 
-  const alreadyReported = fb.reports.some((r) => r.reporterId === reporterId);
-  if (!alreadyReported) {
-    fb.reports.push({
-      reporterId,
-      reason: (reason || 'Low-effort or off-topic').trim().slice(0, 200),
-      createdAt: new Date().toISOString(),
-    });
-    saveStore(store);
+  if (fb.reports.some((r) => r.reporterId === reporterId)) {
+    return fb;
   }
-  return fb;
+  return FeedbackModel.addReport(id, {
+    reporterId,
+    reason: (reason || 'Low-effort or off-topic').trim().slice(0, 200),
+    createdAt: new Date().toISOString(),
+  });
 }

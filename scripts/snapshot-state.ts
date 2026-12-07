@@ -1,50 +1,50 @@
 /**
- * Captures what GET /api/state returns for fresh seed data and writes it to
- * scripts/baseline-state.json. Later phases compare against this file.
+ * Resets the database to fresh seed data, calls GET /api/state, and writes the
+ * response to a JSON file (default scripts/baseline-state.json).
  *
- * Usage: start the server (bun run dev), then: bun run snapshot
- *        BASE_URL defaults to http://localhost:3000.
+ * Usage: start the server (bun run dev), then:
+ *   bun run snapshot                        overwrite the baseline
+ *   bun run snapshot --out path/to/file.json   write elsewhere (to compare with the baseline)
  *
- * JSON-store version: the server re-reads data/store.json on every request, so
- * "reset" means writing createSeedData() to that file. The file's previous
- * contents are restored afterwards so local data is not lost.
- * The server must be running from this folder so it uses the same data file.
+ * BASE_URL defaults to http://localhost:3000. The server must use the same
+ * database as this script (DATABASE_URL in .env). Resetting is refused when
+ * NODE_ENV=production. Never point this at the production database.
  */
+import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
-import { DATA_DIR, STORE_PATH } from '../server/config/env';
-import { createSeedData } from '../server/db/seed';
+import { closeDb } from '../server/db/client';
+import { seedDatabase } from '../server/db/seed-db';
 
 const BASE_URL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const OUT_PATH = path.resolve(process.cwd(), 'scripts', 'baseline-state.json');
+
+function outputPath(): string {
+  const i = process.argv.indexOf('--out');
+  const given = i >= 0 ? process.argv[i + 1] : undefined;
+  return path.resolve(process.cwd(), given || path.join('scripts', 'baseline-state.json'));
+}
 
 async function main() {
-  const previous = fs.existsSync(STORE_PATH) ? fs.readFileSync(STORE_PATH, 'utf-8') : null;
-
+  const outPath = outputPath();
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(STORE_PATH, JSON.stringify(createSeedData(), null, 2), 'utf-8');
-
-    const res = await fetch(`${BASE_URL}/api/state`);
-    if (!res.ok) {
-      throw new Error(`GET /api/state returned ${res.status}`);
-    }
-    const state = await res.json();
-
-    fs.writeFileSync(OUT_PATH, JSON.stringify(state, null, 2) + '\n', 'utf-8');
-    console.log(
-      `Wrote ${path.relative(process.cwd(), OUT_PATH)}: ` +
-        Object.entries(state)
-          .map(([key, value]) => `${(value as unknown[]).length} ${key}`)
-          .join(', ')
-    );
+    await seedDatabase({ reset: true });
   } finally {
-    if (previous === null) {
-      fs.rmSync(STORE_PATH, { force: true });
-    } else {
-      fs.writeFileSync(STORE_PATH, previous, 'utf-8');
-    }
+    await closeDb();
   }
+
+  const res = await fetch(`${BASE_URL}/api/state`);
+  if (!res.ok) {
+    throw new Error(`GET /api/state returned ${res.status}`);
+  }
+  const state = await res.json();
+
+  fs.writeFileSync(outPath, JSON.stringify(state, null, 2) + '\n', 'utf-8');
+  console.log(
+    `Wrote ${path.relative(process.cwd(), outPath)}: ` +
+      Object.entries(state)
+        .map(([key, value]) => `${(value as unknown[]).length} ${key}`)
+        .join(', ')
+  );
 }
 
 main().catch((err) => {

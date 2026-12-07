@@ -9,8 +9,8 @@ import {
 } from '../services/feedback.service';
 
 /** POST /api/projects/:id/feedback — :id is the project id. */
-export function postFeedback(req: Request, res: Response) {
-  const feedback = createFeedback(req.params.id, req.body as CreateFeedbackInput);
+export async function postFeedback(req: Request, res: Response) {
+  const feedback = await createFeedback(req.params.id, req.body as CreateFeedbackInput);
   res.status(201).json({ feedback });
 }
 
@@ -23,20 +23,20 @@ export async function patchMark(req: Request, res: Response) {
   res.json(result);
 }
 
-export function patchHide(req: Request, res: Response) {
+export async function patchHide(req: Request, res: Response) {
   const { actorId, hidden } = req.body as {
     actorId?: string;
     hidden?: boolean;
   };
-  const feedback = setFeedbackHidden(req.params.id, actorId, hidden);
+  const feedback = await setFeedbackHidden(req.params.id, actorId, hidden);
   res.json({ feedback });
 }
 
-export function postReport(req: Request, res: Response) {
+export async function postReport(req: Request, res: Response) {
   const { reporterId, reason } = req.body as {
     reporterId?: string;
     reason?: string;
   };
-  const feedback = reportFeedback(req.params.id, reporterId, reason);
+  const feedback = await reportFeedback(req.params.id, reporterId, reason);
   res.json({ feedback });
 }

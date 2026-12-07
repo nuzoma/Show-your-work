@@ -80,6 +80,8 @@ export interface Feedback {
   markedAt?: string;
   hidden: boolean;
   reports: FeedbackReport[];
+  /** Seeded feedback reviewed by the team; present only when true. */
+  checkedByTeam?: boolean;
   createdAt: string;
 }
 

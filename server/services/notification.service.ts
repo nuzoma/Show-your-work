@@ -1,4 +1,4 @@
-import { ensureStore, saveStore, StoreData } from '../db/store';
+import { db, Executor } from '../db/client';
 import { Notification, NotificationModel, NotificationType } from '../models/notification.model';
 import { UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
@@ -15,10 +15,13 @@ interface NewNotification {
 }
 
 /**
- * Builds an unread notification and adds it to the front of the store's list.
- * Does not save the store: the caller saves once its whole change is done.
+ * Creates an unread notification. Pass the open transaction as `exec` so it
+ * is saved (or rolled back) together with the change that caused it.
  */
-export function addNotification(store: StoreData, input: NewNotification): Notification {
+export async function addNotification(
+  input: NewNotification,
+  exec: Executor = db
+): Promise<Notification> {
   const notification: Notification = {
     id: createUniqueId('notif'),
     recipientId: input.recipientId,
@@ -30,29 +33,27 @@ export function addNotification(store: StoreData, input: NewNotification): Notif
     read: false,
     createdAt: input.createdAt,
   };
-  NotificationModel.prepend(store, notification);
+  await NotificationModel.insert(notification, exec);
   return notification;
 }
 
-export function markNotificationRead(id: string, userId: string | undefined): Notification {
-  const store = ensureStore();
-  const notif = NotificationModel.findById(store, id);
+export async function markNotificationRead(
+  id: string,
+  userId: string | undefined
+): Promise<Notification> {
+  const notif = await NotificationModel.findById(id);
   if (!notif) {
     throw new HttpError(404, 'Notification not found.');
   }
   if (!userId || notif.recipientId !== userId) {
     throw new HttpError(403, 'Not authorized to update this notification.');
   }
-  notif.read = true;
-  saveStore(store);
-  return notif;
+  return NotificationModel.markRead(id);
 }
 
-export function markAllNotificationsRead(userId: string | undefined): void {
-  const store = ensureStore();
-  if (!userId || !UserModel.exists(store, userId)) {
+export async function markAllNotificationsRead(userId: string | undefined): Promise<void> {
+  if (!userId || !(await UserModel.exists(userId))) {
     throw new HttpError(401, 'Please sign in first.');
   }
-  NotificationModel.markAllReadFor(store, userId);
-  saveStore(store);
+  await NotificationModel.markAllReadFor(userId);
 }

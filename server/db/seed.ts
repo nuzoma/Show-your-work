@@ -4,14 +4,15 @@ import {
   computeReviewerSummary,
 } from '../../src/utils/reputation';
 
-export interface StoreData {
+/** Everything createSeedData() builds; seed-db.ts writes it to Postgres. */
+export interface SeedData {
   users: User[];
   projects: Project[];
   feedback: Feedback[];
   notifications: Notification[];
 }
 
-export function createSeedData(): StoreData {
+export function createSeedData(): SeedData {
   const users: User[] = [
     {
       id: 'user-julian',

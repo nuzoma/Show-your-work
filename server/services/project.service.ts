@@ -1,9 +1,10 @@
 import { Craft } from '../../src/types';
-import { ensureStore, saveStore, StoreData } from '../db/store';
+import { db, Executor } from '../db/client';
+import { FeedbackModel } from '../models/feedback.model';
 import { Project, ProjectModel, ProjectUpdate } from '../models/project.model';
 import { User, UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
-import { createId } from '../utils/ids';
+import { createUniqueId } from '../utils/ids';
 import { isCraft, optionalText, sanitizeReviewerIds } from '../utils/validation';
 import { addNotification } from './notification.service';
 
@@ -27,8 +28,8 @@ export interface AddUpdateInput {
   linkedFeedbackId?: string;
 }
 
-function findProjectOr404(store: StoreData, id: string): Project {
-  const project = ProjectModel.findById(store, id);
+async function findProjectOr404(id: string, exec: Executor = db): Promise<Project> {
+  const project = await ProjectModel.findById(id, exec);
   if (!project) {
     throw new HttpError(404, 'Project not found.');
   }
@@ -36,28 +37,30 @@ function findProjectOr404(store: StoreData, id: string): Project {
 }
 
 /** Sends a "tagged you to review" notification to each recipient. */
-function notifyTaggedReviewers(
-  store: StoreData,
+async function notifyTaggedReviewers(
+  exec: Executor,
   actor: User,
-  project: Project,
+  project: Pick<Project, 'id' | 'title'>,
   recipientIds: string[],
   createdAt: string
 ) {
   for (const recipientId of recipientIds) {
-    addNotification(store, {
-      recipientId,
-      actorId: actor.id,
-      type: 'tagged',
-      projectId: project.id,
-      message: `${actor.name} tagged you to review “${project.title}”.`,
-      createdAt,
-    });
+    await addNotification(
+      {
+        recipientId,
+        actorId: actor.id,
+        type: 'tagged',
+        projectId: project.id,
+        message: `${actor.name} tagged you to review “${project.title}”.`,
+        createdAt,
+      },
+      exec
+    );
   }
 }
 
-export function createProject(input: CreateProjectInput): Project {
-  const store = ensureStore();
-  const author = UserModel.findById(store, input.authorId);
+export async function createProject(input: CreateProjectInput): Promise<Project> {
+  const author = await UserModel.findById(input.authorId);
   if (!author) {
     throw new HttpError(401, 'Please sign in before posting a project.');
   }
@@ -73,12 +76,12 @@ export function createProject(input: CreateProjectInput): Project {
   const validTagged = sanitizeReviewerIds(
     input.taggedReviewerIds,
     author.id,
-    UserModel.idSet(store)
+    await UserModel.idSet()
   );
 
   const nowIso = new Date().toISOString();
   const newProject: Project = {
-    id: createId('proj'),
+    id: createUniqueId('proj'),
     authorId: author.id,
     title: title.trim().slice(0, 100),
     craft,
@@ -93,20 +96,19 @@ export function createProject(input: CreateProjectInput): Project {
     updates: [],
   };
 
-  ProjectModel.prepend(store, newProject);
-  notifyTaggedReviewers(store, author, newProject, validTagged, nowIso);
-
-  saveStore(store);
-  return newProject;
+  return db.transaction(async (tx) => {
+    const saved = await ProjectModel.insert(newProject, tx);
+    await notifyTaggedReviewers(tx, author, saved, validTagged, nowIso);
+    return saved;
+  });
 }
 
-export function updateProjectDescription(
+export async function updateProjectDescription(
   id: string,
   actorId: string | undefined,
   description: string | undefined
-): Project {
-  const store = ensureStore();
-  const project = findProjectOr404(store, id);
+): Promise<Project> {
+  const project = await findProjectOr404(id);
   if (project.authorId !== actorId) {
     throw new HttpError(403, 'Only the project creator can edit this description.');
   }
@@ -114,39 +116,35 @@ export function updateProjectDescription(
     throw new HttpError(400, 'Description cannot be empty.');
   }
 
-  project.description = description.trim().slice(0, 1200);
-  saveStore(store);
-  return project;
+  return ProjectModel.updateDescription(id, description.trim().slice(0, 1200));
 }
 
 /** Replaces the tagged reviewer list; only newly added reviewers are notified. */
-export function tagReviewers(
+export async function tagReviewers(
   id: string,
   actorId: string | undefined,
   reviewerIds: string[] | undefined
-): Project {
-  const store = ensureStore();
-  const project = findProjectOr404(store, id);
-  const actor = UserModel.findById(store, actorId);
-  if (!actor || project.authorId !== actor.id) {
-    throw new HttpError(403, 'Only the project creator can tag reviewers.');
-  }
+): Promise<Project> {
+  return db.transaction(async (tx) => {
+    const project = await findProjectOr404(id, tx);
+    const actor = await UserModel.findById(actorId, tx);
+    if (!actor || project.authorId !== actor.id) {
+      throw new HttpError(403, 'Only the project creator can tag reviewers.');
+    }
 
-  const nextTagged = sanitizeReviewerIds(reviewerIds, actor.id, UserModel.idSet(store));
-  const prevSet = new Set(project.taggedReviewerIds || []);
-  const newlyAdded = nextTagged.filter((uid) => !prevSet.has(uid));
+    const nextTagged = sanitizeReviewerIds(reviewerIds, actor.id, await UserModel.idSet(tx));
+    const prevSet = new Set(project.taggedReviewerIds || []);
+    const newlyAdded = nextTagged.filter((uid) => !prevSet.has(uid));
 
-  project.taggedReviewerIds = nextTagged.length > 0 ? nextTagged : undefined;
-  notifyTaggedReviewers(store, actor, project, newlyAdded, new Date().toISOString());
-
-  saveStore(store);
-  return project;
+    const saved = await ProjectModel.setTaggedReviewers(id, nextTagged, tx);
+    await notifyTaggedReviewers(tx, actor, saved, newlyAdded, new Date().toISOString());
+    return saved;
+  });
 }
 
 /** Adds a revision note to a project's update history (newest first). */
-export function addProjectUpdate(id: string, input: AddUpdateInput): Project {
-  const store = ensureStore();
-  const project = findProjectOr404(store, id);
+export async function addProjectUpdate(id: string, input: AddUpdateInput): Promise<Project> {
+  const project = await findProjectOr404(id);
   if (project.authorId !== input.authorId) {
     throw new HttpError(403, 'Only the project creator can post an update.');
   }
@@ -155,15 +153,19 @@ export function addProjectUpdate(id: string, input: AddUpdateInput): Project {
     throw new HttpError(400, 'Update note is required.');
   }
 
+  const linkedFeedbackId = input.linkedFeedbackId || undefined;
+  // The link is a foreign key now, so it must point at this project's feedback.
+  if (linkedFeedbackId && !(await FeedbackModel.existsOnProject(linkedFeedbackId, id))) {
+    throw new HttpError(400, 'Linked feedback was not found on this project.');
+  }
+
   const update: ProjectUpdate = {
-    id: createId('upd'),
+    id: createUniqueId('upd'),
     imageUrl: input.imageUrl?.trim() || project.imageUrl,
     note: note.trim().slice(0, 600),
-    linkedFeedbackId: input.linkedFeedbackId || undefined,
+    linkedFeedbackId,
     createdAt: new Date().toISOString(),
   };
 
-  project.updates = [update, ...(project.updates || [])];
-  saveStore(store);
-  return project;
+  return ProjectModel.addUpdate(id, update);
 }

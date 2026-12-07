@@ -1,7 +1,8 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { CRAFTS, Craft, ReviewerSuggestion } from '../../src/types';
 import { computeReviewerSummary } from '../../src/utils/reputation';
-import { ensureStore } from '../db/store';
+import { FeedbackModel } from '../models/feedback.model';
+import { ProjectModel } from '../models/project.model';
 import { UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
 
@@ -137,9 +138,13 @@ export async function suggestReviewers(
 
   const ai = requireGeminiClient();
 
-  const store = ensureStore();
+  const [users, projects, feedback] = await Promise.all([
+    UserModel.all(),
+    ProjectModel.all(),
+    FeedbackModel.all(),
+  ]);
   const targetCraft: Craft = CRAFTS.includes(craft as Craft) ? (craft as Craft) : 'UI/UX';
-  const candidates = UserModel.all(store).filter((u) => u.id !== excludeUserId);
+  const candidates = users.filter((u) => u.id !== excludeUserId);
   if (candidates.length === 0) {
     return [];
   }
@@ -148,8 +153,8 @@ export async function suggestReviewers(
     const summary = computeReviewerSummary(
       u.id,
       u.primaryCraft,
-      store.projects,
-      store.feedback
+      projects,
+      feedback
     );
     const craftRep = summary.byCraft[targetCraft];
     return {
