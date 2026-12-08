@@ -56,6 +56,15 @@ export function toUser(row: UserRow): User {
   };
 }
 
+/**
+ * A user as other people may see them: without `email` and
+ * `emailNotifications`. (password_hash is never part of an API user.)
+ */
+export function toPublicUser(user: User): User {
+  const { email: _email, emailNotifications: _notifications, ...rest } = user;
+  return rest;
+}
+
 export function toProjectUpdate(row: ProjectUpdateRow): ProjectUpdate {
   return {
     id: row.id,

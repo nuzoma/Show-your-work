@@ -37,6 +37,11 @@ export async function addNotification(
   return notification;
 }
 
+/** The user's own notifications, newest first. */
+export async function listNotifications(userId: string): Promise<Notification[]> {
+  return NotificationModel.forRecipient(userId);
+}
+
 export async function markNotificationRead(
   id: string,
   userId: string | undefined

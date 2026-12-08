@@ -5,17 +5,22 @@ import { ProjectModel } from '../models/project.model';
 import { UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
 
-/** Adds sample projects (with sample feedback) owned by the given user. */
+/**
+ * Adds sample projects (with sample feedback) owned by the given user.
+ * The feedback is marked checked_by_team, like the initial seed.
+ */
 export async function seedDemoForUser(userId: string | undefined) {
   const user = await UserModel.findById(userId);
   if (!user) {
     throw new HttpError(401, 'Please sign in first.');
   }
 
-  const { projects, feedback } = createDemoProjectsForUser(user, await UserModel.all());
+  const demo = createDemoProjectsForUser(user, await UserModel.all());
+  // Demo feedback is seeded data: shown as "Checked by team" and left out of stats.
+  const feedback = demo.feedback.map((f) => ({ ...f, checkedByTeam: true }));
   await db.transaction(async (tx) => {
-    await ProjectModel.insertMany(projects, tx);
-    await FeedbackModel.insertMany(feedback, tx);
+    await ProjectModel.insertMany(demo.projects, tx);
+    await FeedbackModel.insertMany(feedback, tx, { checkedByTeam: true });
   });
-  return { projects, feedback };
+  return { projects: demo.projects, feedback };
 }

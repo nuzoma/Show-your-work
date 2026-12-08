@@ -16,6 +16,15 @@ export const NotificationModel = {
     return rows.map(toNotification);
   },
 
+  async forRecipient(recipientId: string, exec: Executor = db): Promise<Notification[]> {
+    const rows = await exec
+      .select()
+      .from(notifications)
+      .where(eq(notifications.recipientId, recipientId))
+      .orderBy(desc(notifications.createdAt), asc(notifications.id));
+    return rows.map(toNotification);
+  },
+
   async findById(
     id: string | undefined,
     exec: Executor = db

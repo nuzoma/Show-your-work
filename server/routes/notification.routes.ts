@@ -1,11 +1,16 @@
 import { Router } from 'express';
-import { patchRead, postReadAll } from '../controllers/notification.controller';
+import {
+  getNotifications,
+  patchRead,
+  postReadAll,
+} from '../controllers/notification.controller';
 import { asyncHandler } from '../middleware/asyncHandler';
+import { requireActor, requireAuth } from '../middleware/auth';
 
 const router = Router();
 
-// Registered before '/:id/read' for readability; the paths cannot clash anyway.
-router.post('/read-all', asyncHandler(postReadAll));
-router.patch('/:id/read', asyncHandler(patchRead));
+router.get('/', requireAuth, asyncHandler(getNotifications));
+router.post('/read-all', requireActor, asyncHandler(postReadAll));
+router.patch('/:id/read', requireActor, asyncHandler(patchRead));
 
 export default router;

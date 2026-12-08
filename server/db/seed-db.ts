@@ -5,11 +5,14 @@
  *   bun run db:reset   empties every table first, then seeds (refused in production)
  *
  * Every seeded feedback row is marked checked_by_team = true.
+ * Seeded users get the password in SEED_USER_PASSWORD so the team can log in
+ * as them; without it they are created with no password (they can't log in).
  */
 import 'dotenv/config';
 import { sql } from 'drizzle-orm';
 import { pathToFileURL } from 'url';
 import { IS_PRODUCTION } from '../config/env';
+import { hashPassword } from '../utils/password';
 import { FeedbackModel } from '../models/feedback.model';
 import { NotificationModel } from '../models/notification.model';
 import { closeDb, db } from './client';
@@ -39,10 +42,21 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<S
 
   const data = createSeedData();
 
+  const seedPassword = process.env.SEED_USER_PASSWORD;
+  if (!seedPassword) {
+    console.warn(
+      'Warning: SEED_USER_PASSWORD is not set. Seeded users are created without a password and cannot log in.'
+    );
+  }
+  // Hashed before the transaction starts so it stays short. One hash (own salt) per user.
+  const passwordHashes = seedPassword
+    ? await Promise.all(data.users.map(() => hashPassword(seedPassword)))
+    : data.users.map(() => null);
+
   return db.transaction(async (tx) => {
     if (options.reset) {
       await tx.execute(
-        sql`truncate table notifications, feedback_reports, project_updates, feedback, projects, users restart identity cascade`
+        sql`truncate table sessions, notifications, feedback_reports, project_updates, feedback, projects, users restart identity cascade`
       );
     } else {
       const [existing] = await tx.select({ id: users.id }).from(users).limit(1);
@@ -51,7 +65,9 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<S
       }
     }
 
-    await tx.insert(users).values(data.users.map(userToRow));
+    await tx
+      .insert(users)
+      .values(data.users.map((u, i) => ({ ...userToRow(u), passwordHash: passwordHashes[i] })));
     // Projects, then feedback (with its reports), then project updates,
     // which can link to feedback.
     await tx.insert(projects).values(data.projects.map(projectToRow));

@@ -6,14 +6,28 @@
  * Usage: bun run smoke            (BASE_URL defaults to http://localhost:3000)
  *        BASE_URL=https://... bun run smoke
  *
- * It creates its own users and project (names include a run id), so it can run
+ * It detects whether the server runs with ALLOW_LEGACY_ACTOR_ID on or off:
+ *  - both modes: auth endpoints, and the full feature flow with bearer tokens
+ *  - legacy on:  also the old flow (name-only register, ids in the body, no token)
+ *  - legacy off: writes without a token are refused, register answers 410
+ *
+ * It creates its own users and projects (names include a run id), so it can run
  * against a server that already has data. It does write to that server's data.
  */
 
 const BASE_URL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const RUN_ID = Date.now().toString(36);
+const PASSWORD = `smoke-${RUN_ID}-pw`;
 
 type Json = Record<string, any>;
+type Mode = 'token' | 'legacy';
+
+/** A test user: token flow users have a token, legacy users don't. */
+interface Who {
+  id: string;
+  name: string;
+  token?: string;
+}
 
 let passed = 0;
 const failures: string[] = [];
@@ -40,16 +54,20 @@ async function call(
   label: string,
   method: string,
   path: string,
-  body: Json | undefined,
+  opts: { body?: Json; token?: string },
   expectStatus: number,
   expectKeys: string[]
 ): Promise<Json> {
+  const headers: Record<string, string> = {};
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+
   let res: Response;
   try {
     res = await fetch(BASE_URL + path, {
       method,
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch (err) {
     check(`${label}: request`, false, `${method} ${path} failed: ${(err as Error).message}`);
@@ -61,7 +79,7 @@ async function call(
   try {
     json = JSON.parse(text);
   } catch {
-    // keep {} so later key checks report the problem
+    // keep {} so the key check reports the problem
   }
 
   const statusOk = res.status === expectStatus;
@@ -83,125 +101,210 @@ async function call(
   return json;
 }
 
-const get = (label: string, path: string, status: number, keys: string[]) =>
-  call(label, 'GET', path, undefined, status, keys);
-const post = (label: string, path: string, body: Json, status: number, keys: string[]) =>
-  call(label, 'POST', path, body, status, keys);
-const patch = (label: string, path: string, body: Json, status: number, keys: string[]) =>
-  call(label, 'PATCH', path, body, status, keys);
-
 const ERROR = ['error'];
 const STATE_KEYS = ['users', 'projects', 'feedback', 'notifications'];
+const AUTH_KEYS = ['user', 'token'];
 
-async function main() {
-  console.log(`Smoke test against ${BASE_URL} (run ${RUN_ID})`);
+/**
+ * How `who` proves who they are: a bearer token in token mode, or their id in
+ * the body field `idKey` in legacy mode.
+ */
+function as(mode: Mode, who: Who, idKey: string, body: Json = {}) {
+  return mode === 'token'
+    ? { token: who.token, body }
+    : { body: { ...body, [idKey]: who.id } };
+}
 
-  // ---------------------------------------------------------------- state
-  section('State');
-  const initialState = await get('GET /api/state', '/api/state', 200, STATE_KEYS);
-  check(
-    'state collections are arrays',
-    STATE_KEYS.every((k) => Array.isArray(initialState[k]))
-  );
+// ------------------------------------------------------------------ auth
 
-  // ---------------------------------------------------------------- auth
-  section('Auth');
-  const creatorName = `Smoke Creator ${RUN_ID}`;
-  const reviewerName = `Smoke Reviewer ${RUN_ID}`;
-
-  const { user: creator } = await post(
-    'register new creator',
-    '/api/auth/register',
-    { name: creatorName, email: `creator-${RUN_ID}@smoke.test`, primaryCraft: 'UI/UX' },
+async function signupUser(label: string, name: string, email: string): Promise<Who> {
+  const res = await call(
+    label,
+    'POST',
+    '/api/auth/signup',
+    { body: { name, email, password: PASSWORD, primaryCraft: 'UI/UX' } },
     201,
-    ['user']
+    AUTH_KEYS
   );
-  const { user: reviewer } = await post(
-    'register new reviewer',
-    '/api/auth/register',
-    { name: reviewerName, primaryCraft: 'UI/UX' },
-    201,
-    ['user']
-  );
-  if (!creator?.id || !reviewer?.id) {
-    throw new Error('Could not register the smoke-test users; stopping.');
+  if (!res.user?.id || !res.token) {
+    throw new Error(`Could not sign up ${name}; stopping.`);
   }
+  return { id: res.user.id, name, token: res.token };
+}
 
-  const { user: again } = await post(
-    'sign in existing name',
-    '/api/auth/register',
-    { name: creatorName.toUpperCase() },
-    200,
-    ['user']
+async function authChecks(): Promise<{ creator: Who; reviewer: Who }> {
+  section('Auth: sign up, log in, me, log out');
+  const creatorEmail = `creator-${RUN_ID}@smoke.test`;
+  const creatorName = `Smoke Creator ${RUN_ID}`;
+
+  await call(
+    'sign up without a password',
+    'POST',
+    '/api/auth/signup',
+    { body: { name: 'No Password', email: `nopw-${RUN_ID}@smoke.test` } },
+    400,
+    ERROR
   );
-  check('existing name returns the same user', again?.id === creator.id);
-  await post('register without a name', '/api/auth/register', {}, 400, ERROR);
-
-  // ---------------------------------------------------------------- users
-  section('Users');
-  const { user: updatedUser } = await patch(
-    'update own profile',
-    `/api/users/${creator.id}`,
-    { bio: 'Smoke-test bio' },
-    200,
-    ['user']
-  );
-  check('profile bio updated', updatedUser?.bio === 'Smoke-test bio');
-  await patch('update unknown user', '/api/users/user-does-not-exist', { bio: 'x' }, 404, ERROR);
-
-  // ---------------------------------------------------------------- projects
-  section('Projects');
-  await post(
-    'create project without a title',
-    '/api/projects',
-    {
-      authorId: creator.id,
-      craft: 'UI/UX',
-      description: 'Smoke description',
-      pinnedQuestion: 'Is this clear?',
-    },
+  await call(
+    'sign up with a short password',
+    'POST',
+    '/api/auth/signup',
+    { body: { name: 'Short', email: `short-${RUN_ID}@smoke.test`, password: 'short' } },
     400,
     ERROR
   );
 
-  const { project } = await post(
-    'create project',
+  const creator = await signupUser('sign up creator', creatorName, creatorEmail);
+  const reviewer = await signupUser(
+    'sign up reviewer',
+    `Smoke Reviewer ${RUN_ID}`,
+    `reviewer-${RUN_ID}@smoke.test`
+  );
+
+  await call(
+    'sign up with a taken email',
+    'POST',
+    '/api/auth/signup',
+    { body: { name: 'Dup', email: creatorEmail.toUpperCase(), password: PASSWORD } },
+    409,
+    ERROR
+  );
+
+  const login = await call(
+    'log in',
+    'POST',
+    '/api/auth/login',
+    { body: { email: creatorEmail, password: PASSWORD } },
+    200,
+    AUTH_KEYS
+  );
+  check('login returns the same user', login.user?.id === creator.id);
+  check('login returns a new token', Boolean(login.token) && login.token !== creator.token);
+
+  const wrong = await call(
+    'log in with a wrong password',
+    'POST',
+    '/api/auth/login',
+    { body: { email: creatorEmail, password: 'wrong-password' } },
+    401,
+    ERROR
+  );
+  const unknown = await call(
+    'log in with an unknown email',
+    'POST',
+    '/api/auth/login',
+    { body: { email: `nobody-${RUN_ID}@smoke.test`, password: PASSWORD } },
+    401,
+    ERROR
+  );
+  check('wrong password and unknown email give the same message', wrong.error === unknown.error);
+
+  const me = await call('me', 'GET', '/api/auth/me', { token: creator.token }, 200, ['user']);
+  check('me is the signed-in user', me.user?.id === creator.id);
+  check('me includes the user’s own email', me.user?.email === creatorEmail);
+  await call('me without a token', 'GET', '/api/auth/me', {}, 401, ERROR);
+  await call('me with an unknown token', 'GET', '/api/auth/me', { token: 'not-a-real-token' }, 401, ERROR);
+
+  await call('log out', 'POST', '/api/auth/logout', { token: login.token }, 200, ['ok']);
+  await call('me after log out', 'GET', '/api/auth/me', { token: login.token }, 401, ERROR);
+  await call('log out without a token', 'POST', '/api/auth/logout', {}, 401, ERROR);
+  await call('original session still works', 'GET', '/api/auth/me', { token: creator.token }, 200, ['user']);
+
+  return { creator, reviewer };
+}
+
+// ------------------------------------------------------------------ feature flow
+
+/**
+ * The full create → feedback → mark → notifications flow, run either with
+ * bearer tokens or (legacy) with ids in the body.
+ */
+async function featureFlow(mode: Mode, creator: Who, reviewer: Who) {
+  const tag = mode === 'token' ? '[token]' : '[legacy]';
+
+  section(`${tag} Users`);
+  const { user: updatedUser } = await call(
+    'update own profile',
+    'PATCH',
+    `/api/users/${creator.id}`,
+    { token: mode === 'token' ? creator.token : undefined, body: { bio: 'Smoke-test bio' } },
+    200,
+    ['user']
+  );
+  check('profile bio updated', updatedUser?.bio === 'Smoke-test bio');
+  if (mode === 'token') {
+    await call(
+      'update someone else’s profile',
+      'PATCH',
+      `/api/users/${reviewer.id}`,
+      { token: creator.token, body: { bio: 'hijacked' } },
+      403,
+      ERROR
+    );
+  } else {
+    await call('update unknown user', 'PATCH', '/api/users/user-does-not-exist', { body: { bio: 'x' } }, 404, ERROR);
+  }
+
+  section(`${tag} Projects`);
+  await call(
+    'create project without a title',
+    'POST',
     '/api/projects',
-    {
-      authorId: creator.id,
-      title: `Smoke Project ${RUN_ID}`,
+    as(mode, creator, 'authorId', {
       craft: 'UI/UX',
-      description: 'A project created by the smoke test.',
-      pinnedQuestion: 'Is the hierarchy clear?',
-      liveUrl: 'https://example.com',
-    },
+      description: 'Smoke description',
+      pinnedQuestion: 'Is this clear?',
+    }),
+    400,
+    ERROR
+  );
+
+  const projectBody = {
+    title: `Smoke Project ${mode} ${RUN_ID}`,
+    craft: 'UI/UX',
+    description: 'A project created by the smoke test.',
+    pinnedQuestion: 'Is the hierarchy clear?',
+    liveUrl: 'https://example.com',
+  };
+  const { project } = await call(
+    'create project',
+    'POST',
+    '/api/projects',
+    mode === 'token'
+      ? // A body authorId must be ignored when a token is sent.
+        { token: creator.token, body: { ...projectBody, authorId: reviewer.id } }
+      : as(mode, creator, 'authorId', projectBody),
     201,
     ['project']
   );
   if (!project?.id) {
-    throw new Error('Could not create the smoke-test project; stopping.');
+    throw new Error(`${tag} Could not create the smoke-test project; stopping.`);
   }
+  check('project author is the acting user', project.authorId === creator.id);
 
-  const { project: edited } = await patch(
+  const { project: edited } = await call(
     'edit project description',
+    'PATCH',
     `/api/projects/${project.id}`,
-    { actorId: creator.id, description: 'Edited by the smoke test.' },
+    as(mode, creator, 'actorId', { description: 'Edited by the smoke test.' }),
     200,
     ['project']
   );
   check('description updated', edited?.description === 'Edited by the smoke test.');
-  await patch(
+  await call(
     'edit unknown project',
+    'PATCH',
     '/api/projects/proj-does-not-exist',
-    { actorId: creator.id, description: 'x' },
+    as(mode, creator, 'actorId', { description: 'x' }),
     404,
     ERROR
   );
 
-  const { project: tagged } = await post(
+  const { project: tagged } = await call(
     'tag reviewers',
+    'POST',
     `/api/projects/${project.id}/tag-reviewers`,
-    { actorId: creator.id, reviewerIds: [reviewer.id] },
+    as(mode, creator, 'actorId', { reviewerIds: [reviewer.id] }),
     200,
     ['project']
   );
@@ -210,71 +313,80 @@ async function main() {
     Array.isArray(tagged?.taggedReviewerIds) && tagged.taggedReviewerIds.includes(reviewer.id)
   );
 
-  const { project: withUpdate } = await post(
+  const { project: withUpdate } = await call(
     'post project update',
+    'POST',
     `/api/projects/${project.id}/updates`,
-    { authorId: creator.id, note: 'Tightened spacing after feedback.' },
+    as(mode, creator, 'authorId', { note: 'Tightened spacing after feedback.' }),
     201,
     ['project']
   );
   check('update added', withUpdate?.updates?.length === 1);
 
-  // ---------------------------------------------------------------- feedback
-  section('Feedback');
-  await post(
+  section(`${tag} Feedback`);
+  await call(
     'feedback on unknown project',
+    'POST',
     '/api/projects/proj-does-not-exist/feedback',
-    { reviewerId: reviewer.id, body: 'x' },
+    as(mode, reviewer, 'reviewerId', { body: 'x' }),
     404,
     ERROR
   );
 
-  const { feedback: fb } = await post(
+  const { feedback: fb } = await call(
     'reviewer leaves feedback',
+    'POST',
     `/api/projects/${project.id}/feedback`,
-    {
-      reviewerId: reviewer.id,
-      body: `Clear layout. cc @${creatorName}`,
+    as(mode, reviewer, 'reviewerId', {
+      body: `Clear layout. cc @${creator.name}`,
       nextStep: 'Increase contrast on the primary button.',
       pin: { x: 40, y: 60 },
-    },
+    }),
     201,
     ['feedback']
   );
   if (!fb?.id) {
-    throw new Error('Could not create smoke-test feedback; stopping.');
+    throw new Error(`${tag} Could not create smoke-test feedback; stopping.`);
   }
   check('feedback starts unmarked', fb.mark === null);
+  check('feedback reviewer is the acting user', fb.reviewerId === reviewer.id);
 
-  const { feedback: ownComment } = await post(
+  const { feedback: ownComment } = await call(
     'creator comments on own project',
+    'POST',
     `/api/projects/${project.id}/feedback`,
-    { reviewerId: creator.id, body: 'Thanks for the review!' },
+    as(mode, creator, 'reviewerId', { body: 'Thanks for the review!' }),
     201,
     ['feedback']
   );
 
-  await patch(
+  await call(
     'creator marks own comment',
+    'PATCH',
     `/api/feedback/${ownComment?.id}/mark`,
-    { actorId: creator.id, mark: 'helpful' },
+    as(mode, creator, 'actorId', { mark: 'helpful' }),
     400,
     ERROR
   );
-  await patch(
+  await call(
     'non-creator marks feedback',
+    'PATCH',
     `/api/feedback/${fb.id}/mark`,
-    { actorId: reviewer.id, mark: 'helpful' },
+    mode === 'token'
+      ? // Marking someone else's project, even naming the creator in the body.
+        { token: reviewer.token, body: { mark: 'helpful', actorId: creator.id } }
+      : as(mode, reviewer, 'actorId', { mark: 'helpful' }),
     403,
     ERROR
   );
 
   const MARK_KEYS = ['feedback', 'unlockedAchievements'];
   for (const mark of ['helpful', 'improved', null] as const) {
-    const res = await patch(
+    const res = await call(
       `mark feedback ${mark}`,
+      'PATCH',
       `/api/feedback/${fb.id}/mark`,
-      { actorId: creator.id, mark },
+      as(mode, creator, 'actorId', { mark }),
       200,
       MARK_KEYS
     );
@@ -282,39 +394,57 @@ async function main() {
     check(`unlockedAchievements is an array (${mark})`, Array.isArray(res.unlockedAchievements));
   }
 
-  const { feedback: hiddenFb } = await patch(
+  const { feedback: hiddenFb } = await call(
     'hide feedback',
+    'PATCH',
     `/api/feedback/${fb.id}/hide`,
-    { actorId: creator.id, hidden: true },
+    as(mode, creator, 'actorId', { hidden: true }),
     200,
     ['feedback']
   );
   check('feedback is hidden', hiddenFb?.hidden === true);
 
-  const { feedback: reported1 } = await post(
+  const { feedback: reported1 } = await call(
     'report feedback',
+    'POST',
     `/api/feedback/${fb.id}/report`,
-    { reporterId: creator.id, reason: 'Smoke-test report' },
+    as(mode, creator, 'reporterId', { reason: 'Smoke-test report' }),
     200,
     ['feedback']
   );
-  const { feedback: reported2 } = await post(
+  const { feedback: reported2 } = await call(
     'report feedback again',
+    'POST',
     `/api/feedback/${fb.id}/report`,
-    { reporterId: creator.id, reason: 'Second report' },
+    as(mode, creator, 'reporterId', { reason: 'Second report' }),
     200,
     ['feedback']
   );
   check('first report recorded', reported1?.reports?.length === 1);
   check('second report ignored', reported2?.reports?.length === 1);
 
-  // ---------------------------------------------------------------- notifications
-  section('Notifications');
-  const state = await get('GET /api/state after writes', '/api/state', 200, STATE_KEYS);
-  const reviewerNotifs = (state.notifications || []).filter(
+  section(`${tag} Notifications`);
+  // In token mode each user only sees their own notifications in the state.
+  const reviewerState = await call(
+    'GET /api/state as reviewer',
+    'GET',
+    '/api/state',
+    { token: mode === 'token' ? reviewer.token : undefined },
+    200,
+    STATE_KEYS
+  );
+  const creatorState = await call(
+    'GET /api/state as creator',
+    'GET',
+    '/api/state',
+    { token: mode === 'token' ? creator.token : undefined },
+    200,
+    STATE_KEYS
+  );
+  const reviewerNotifs = (reviewerState.notifications || []).filter(
     (n: Json) => n.recipientId === reviewer.id
   );
-  const creatorNotifs = (state.notifications || []).filter(
+  const creatorNotifs = (creatorState.notifications || []).filter(
     (n: Json) => n.recipientId === creator.id
   );
   check(
@@ -328,18 +458,20 @@ async function main() {
 
   const first = reviewerNotifs[0];
   if (first) {
-    const { notification } = await patch(
+    const { notification } = await call(
       'read one notification',
+      'PATCH',
       `/api/notifications/${first.id}/read`,
-      { userId: reviewer.id },
+      as(mode, reviewer, 'userId'),
       200,
       ['notification']
     );
     check('notification marked read', notification?.read === true);
-    await patch(
+    await call(
       'read someone else’s notification',
+      'PATCH',
       `/api/notifications/${first.id}/read`,
-      { userId: creator.id },
+      as(mode, creator, 'userId'),
       403,
       ERROR
     );
@@ -347,15 +479,23 @@ async function main() {
     check('read one notification', false, 'reviewer has no notification to read');
   }
 
-  const readAll = await post(
+  const readAll = await call(
     'read all notifications',
+    'POST',
     '/api/notifications/read-all',
-    { userId: creator.id },
+    as(mode, creator, 'userId'),
     200,
     ['ok']
   );
   check('read-all returns ok: true', readAll.ok === true);
-  const afterReadAll = await get('GET /api/state after read-all', '/api/state', 200, STATE_KEYS);
+  const afterReadAll = await call(
+    'GET /api/state after read-all',
+    'GET',
+    '/api/state',
+    { token: mode === 'token' ? creator.token : undefined },
+    200,
+    STATE_KEYS
+  );
   check(
     'all creator notifications are read',
     (afterReadAll.notifications || [])
@@ -363,12 +503,12 @@ async function main() {
       .every((n: Json) => n.read === true)
   );
 
-  // ---------------------------------------------------------------- demo
-  section('Demo');
-  const demo = await post(
+  section(`${tag} Demo`);
+  const demo = await call(
     'seed demo projects for user',
+    'POST',
     '/api/demo/seed-for-user',
-    { userId: creator.id },
+    as(mode, creator, 'userId'),
     201,
     ['projects', 'feedback']
   );
@@ -376,7 +516,185 @@ async function main() {
     'demo returns projects and feedback',
     Array.isArray(demo.projects) && demo.projects.length > 0 && Array.isArray(demo.feedback)
   );
-  await post('seed demo without a user', '/api/demo/seed-for-user', {}, 401, ERROR);
+  check(
+    'demo feedback is checked by team',
+    Array.isArray(demo.feedback) && demo.feedback.every((f: Json) => f.checkedByTeam === true)
+  );
+}
+
+// ------------------------------------------------------------------ privacy
+
+async function privacyChecks(creator: Who, reviewer: Who, legacy: boolean) {
+  section('Privacy');
+  const signedIn = await call(
+    'GET /api/state with a token',
+    'GET',
+    '/api/state',
+    { token: creator.token },
+    200,
+    STATE_KEYS
+  );
+  const me = (signedIn.users || []).find((u: Json) => u.id === creator.id);
+  const others = (signedIn.users || []).filter((u: Json) => u.id !== creator.id);
+  check('own user keeps email', typeof me?.email === 'string');
+  check(
+    'other users have no email or emailNotifications',
+    others.every((u: Json) => !('email' in u) && !('emailNotifications' in u))
+  );
+  check(
+    'only own notifications are returned',
+    (signedIn.notifications || []).every((n: Json) => n.recipientId === creator.id)
+  );
+  check('no user exposes a password hash', JSON.stringify(signedIn.users).search(/password/i) === -1);
+
+  const list = await call(
+    'GET /api/notifications',
+    'GET',
+    '/api/notifications',
+    { token: reviewer.token },
+    200,
+    ['notifications']
+  );
+  check(
+    'notification list is the user’s own',
+    Array.isArray(list.notifications) &&
+      list.notifications.every((n: Json) => n.recipientId === reviewer.id)
+  );
+  await call('GET /api/notifications without a token', 'GET', '/api/notifications', {}, 401, ERROR);
+
+  const anon = await call('GET /api/state without a token', 'GET', '/api/state', {}, 200, STATE_KEYS);
+  if (legacy) {
+    check(
+      'legacy: state without a token keeps emails',
+      (anon.users || []).some((u: Json) => u.id === creator.id && typeof u.email === 'string')
+    );
+    check('legacy: state without a token keeps all notifications', (anon.notifications || []).length > 0);
+  } else {
+    check(
+      'state without a token has no emails',
+      (anon.users || []).every((u: Json) => !('email' in u) && !('emailNotifications' in u))
+    );
+    check('state without a token has no notifications', (anon.notifications || []).length === 0);
+  }
+}
+
+// ------------------------------------------------------------------ main
+
+async function main() {
+  console.log(`Smoke test against ${BASE_URL} (run ${RUN_ID})`);
+
+  section('Mode');
+  const probe = await fetch(`${BASE_URL}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (probe.status !== 400 && probe.status !== 410) {
+    throw new Error(`Unexpected ${probe.status} from POST /api/auth/register; is the server running?`);
+  }
+  const legacy = probe.status === 400;
+  console.log(`  server runs with ALLOW_LEGACY_ACTOR_ID=${legacy}`);
+
+  section('State');
+  const initialState = await call('GET /api/state', 'GET', '/api/state', {}, 200, STATE_KEYS);
+  check(
+    'state collections are arrays',
+    STATE_KEYS.every((k) => Array.isArray(initialState[k]))
+  );
+
+  const { creator, reviewer } = await authChecks();
+  await featureFlow('token', creator, reviewer);
+  await privacyChecks(creator, reviewer, legacy);
+
+  section('Writes with an invalid token');
+  await call(
+    'create project with an unknown token',
+    'POST',
+    '/api/projects',
+    { token: 'not-a-real-token', body: { authorId: creator.id, title: 'x' } },
+    401,
+    ERROR
+  );
+
+  if (legacy) {
+    section('[legacy] Name-only register');
+    const creatorName = `Smoke Legacy Creator ${RUN_ID}`;
+    const { user: lc } = await call(
+      'register new creator',
+      'POST',
+      '/api/auth/register',
+      { body: { name: creatorName, email: `legacy-${RUN_ID}@smoke.test` } },
+      201,
+      ['user']
+    );
+    const { user: lr } = await call(
+      'register new reviewer',
+      'POST',
+      '/api/auth/register',
+      { body: { name: `Smoke Legacy Reviewer ${RUN_ID}` } },
+      201,
+      ['user']
+    );
+    const { user: again } = await call(
+      'sign in existing name',
+      'POST',
+      '/api/auth/register',
+      { body: { name: creatorName.toUpperCase() } },
+      200,
+      ['user']
+    );
+    check('existing name returns the same user', again?.id === lc?.id);
+    await call('register without a name', 'POST', '/api/auth/register', { body: {} }, 400, ERROR);
+    if (!lc?.id || !lr?.id) throw new Error('Could not register legacy users; stopping.');
+
+    await featureFlow(
+      'legacy',
+      { id: lc.id, name: creatorName },
+      { id: lr.id, name: lr.name }
+    );
+  } else {
+    section('Token required (legacy off)');
+    await call(
+      'create project without a token',
+      'POST',
+      '/api/projects',
+      {
+        body: {
+          authorId: creator.id,
+          title: 'No token',
+          craft: 'UI/UX',
+          description: 'd',
+          pinnedQuestion: 'q',
+        },
+      },
+      401,
+      ERROR
+    );
+    await call(
+      'mark feedback without a token',
+      'PATCH',
+      '/api/feedback/fb-does-not-exist/mark',
+      { body: { actorId: creator.id, mark: 'helpful' } },
+      401,
+      ERROR
+    );
+    await call(
+      'read all notifications without a token',
+      'POST',
+      '/api/notifications/read-all',
+      { body: { userId: creator.id } },
+      401,
+      ERROR
+    );
+    await call(
+      'name-only register is gone',
+      'POST',
+      '/api/auth/register',
+      { body: { name: `Gone ${RUN_ID}` } },
+      410,
+      ERROR
+    );
+  }
 }
 
 main()

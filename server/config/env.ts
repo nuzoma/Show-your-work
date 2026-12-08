@@ -46,3 +46,17 @@ export function getDatabaseUrl(): { url: string; pooled: boolean } {
     'DATABASE_URL is not set. Add it to .env (see .env.example) before starting the server.'
   );
 }
+
+/**
+ * Transition flag (Phase 2 → 4). When true, a request without a token may
+ * still name its actor in the body (actorId, authorId, …) and the old
+ * name-only POST /api/auth/register works. Defaults to false.
+ */
+export const ALLOW_LEGACY_ACTOR_ID = process.env.ALLOW_LEGACY_ACTOR_ID?.trim() === 'true';
+
+/** How long a sign-in session lasts. */
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export const MIN_PASSWORD_LENGTH = 8;
+/** Upper bound so a huge password can't be used to make hashing slow. */
+export const MAX_PASSWORD_LENGTH = 200;

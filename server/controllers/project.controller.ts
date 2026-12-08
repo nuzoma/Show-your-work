@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { actorIdFrom } from '../middleware/auth';
 import {
   addProjectUpdate,
   AddUpdateInput,
@@ -9,7 +10,8 @@ import {
 } from '../services/project.service';
 
 export async function postProject(req: Request, res: Response) {
-  const project = await createProject(req.body as CreateProjectInput);
+  const body = req.body as CreateProjectInput;
+  const project = await createProject({ ...body, authorId: actorIdFrom(req, body.authorId) });
   res.status(201).json({ project });
 }
 
@@ -18,7 +20,11 @@ export async function patchProject(req: Request, res: Response) {
     actorId?: string;
     description?: string;
   };
-  const project = await updateProjectDescription(req.params.id, actorId, description);
+  const project = await updateProjectDescription(
+    req.params.id,
+    actorIdFrom(req, actorId),
+    description
+  );
   res.json({ project });
 }
 
@@ -27,11 +33,15 @@ export async function postTagReviewers(req: Request, res: Response) {
     actorId?: string;
     reviewerIds?: string[];
   };
-  const project = await tagReviewers(req.params.id, actorId, reviewerIds);
+  const project = await tagReviewers(req.params.id, actorIdFrom(req, actorId), reviewerIds);
   res.json({ project });
 }
 
 export async function postProjectUpdate(req: Request, res: Response) {
-  const project = await addProjectUpdate(req.params.id, req.body as AddUpdateInput);
+  const body = req.body as AddUpdateInput;
+  const project = await addProjectUpdate(req.params.id, {
+    ...body,
+    authorId: actorIdFrom(req, body.authorId),
+  });
   res.status(201).json({ project });
 }

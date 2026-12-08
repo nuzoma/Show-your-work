@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getState } from '../controllers/state.controller';
 import { asyncHandler } from '../middleware/asyncHandler';
+import { optionalAuth } from '../middleware/auth';
 import aiRoutes from './ai.routes';
 import authRoutes from './auth.routes';
 import demoRoutes from './demo.routes';
@@ -11,9 +12,16 @@ import userRoutes from './user.routes';
 
 /**
  * All API routes, mounted under /api in app.ts.
+ * Every request first goes through optionalAuth (reads the bearer token).
+ * Writes use requireActor: a valid token, or body ids while
+ * ALLOW_LEGACY_ACTOR_ID=true. [auth] = token required.
  *
- *   GET    /state
- *   POST   /auth/register
+ *   GET    /state                      (fields depend on who asks)
+ *   POST   /auth/signup
+ *   POST   /auth/login
+ *   POST   /auth/logout                [auth]
+ *   GET    /auth/me                    [auth]
+ *   POST   /auth/register              (legacy only)
  *   PATCH  /users/:id
  *   POST   /projects
  *   PATCH  /projects/:id
@@ -23,6 +31,7 @@ import userRoutes from './user.routes';
  *   PATCH  /feedback/:id/mark
  *   PATCH  /feedback/:id/hide
  *   POST   /feedback/:id/report
+ *   GET    /notifications              [auth]
  *   PATCH  /notifications/:id/read
  *   POST   /notifications/read-all
  *   POST   /demo/seed-for-user
@@ -31,6 +40,7 @@ import userRoutes from './user.routes';
  */
 const router = Router();
 
+router.use(optionalAuth);
 router.get('/state', asyncHandler(getState));
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);

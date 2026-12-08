@@ -30,7 +30,7 @@ export interface UpdateUserInput {
   avatarText?: string;
 }
 
-function cleanEmailInput(email: string): string {
+export function cleanEmailInput(email: string): string {
   const cleanEmail = email.trim().toLowerCase().slice(0, 120);
   if (cleanEmail && !isValidEmail(cleanEmail)) {
     throw new HttpError(400, 'Please enter a valid email address.');
@@ -39,7 +39,7 @@ function cleanEmailInput(email: string): string {
 }
 
 /** Runs a write and turns a duplicate-email error into a 409. */
-async function withEmailConflict<T>(write: () => Promise<T>): Promise<T> {
+export async function withEmailConflict<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (err) {
@@ -70,24 +70,37 @@ export async function registerUser(
     return { user: existing, created: false };
   }
 
+  const newUser = await buildNewUser({ name: cleanName, email: cleanEmail, role, bio, primaryCraft });
+  const user = await withEmailConflict(() => UserModel.insert(newUser));
+  return { user, created: true };
+}
+
+/**
+ * Builds (but does not save) a new user with the app's defaults.
+ * `name` and `email` must already be cleaned.
+ */
+export async function buildNewUser(input: {
+  name: string;
+  email: string;
+  role?: string;
+  bio?: string;
+  primaryCraft?: Craft;
+}): Promise<User> {
   const palette = pickAvatarPalette(await UserModel.count());
-  const newUser: User = {
+  return {
     id: createUniqueId('user'),
-    name: cleanName,
-    email: cleanEmail || undefined,
+    name: input.name,
+    email: input.email || undefined,
     emailNotifications: true,
     unlockedAchievementIds: [],
-    role: (role || DEFAULT_ROLE).trim().slice(0, 60),
-    bio: (bio || DEFAULT_BIO).trim().slice(0, 240),
-    primaryCraft: isCraft(primaryCraft) ? primaryCraft : DEFAULT_CRAFT,
-    avatarInitials: getInitials(cleanName),
+    role: (input.role || DEFAULT_ROLE).trim().slice(0, 60),
+    bio: (input.bio || DEFAULT_BIO).trim().slice(0, 240),
+    primaryCraft: isCraft(input.primaryCraft) ? input.primaryCraft : DEFAULT_CRAFT,
+    avatarInitials: getInitials(input.name),
     avatarBg: palette.bg,
     avatarText: palette.text,
     joinedAt: new Date().toISOString(),
   };
-
-  const user = await withEmailConflict(() => UserModel.insert(newUser));
-  return { user, created: true };
 }
 
 export async function updateUser(id: string, input: UpdateUserInput): Promise<User> {

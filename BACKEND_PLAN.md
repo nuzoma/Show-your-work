@@ -161,11 +161,12 @@ Goal: users sign in with email and password, and the server decides who is actin
 ## Phase 4: frontend wiring (only after Phases 1 to 3 are approved)
 
 1. `src/api.ts`: one fetch helper that adds the `Authorization` header from `localStorage`, parses `{ error }`, and on 401 clears the token and opens the sign-in modal.
-2. Replace the name-based sign-in in the auth modal (`src/components/Modals.tsx`) with sign up and log in (email + password). Load the current user from `GET /api/auth/me` on start.
+2. Replace the name-based sign-in in the auth modal (`src/components/Modals.tsx`) with sign up and log in (email + password). Load the current user from `GET /api/auth/me` on start. This is also how the frontend detects an expired session: `GET /api/state` treats an invalid or expired token as no token, so on load call `GET /api/auth/me` and clear the stored token if it returns 401.
 3. Remove `actorId`, `authorId`, `reviewerId`, `reporterId` and `userId` from every request body in `src/App.tsx`.
 4. Show the two new notification types in `src/components/Navbar.tsx`.
 5. Show a small **"Checked by team"** label on seeded feedback, and next to seeded points on profiles.
-6. Then set `ALLOW_LEGACY_ACTOR_ID=false` everywhere and confirm the whole app works.
+6. Load the signed-in user's own `email` and `emailNotifications` from `GET /api/auth/me`, not from `GET /api/state`. **This must be done before the flag is turned off:** without a token and with the flag false, `/api/state` strips them for every user, and saving Settings would otherwise clear the stored email.
+7. Then set `ALLOW_LEGACY_ACTOR_ID=false` everywhere and confirm the whole app works.
 
 **Checks:** lint and `bun run build` pass. Manual run-through: sign up, post a project, a second user leaves feedback, the creator gets a notification, marks it, and the reviewer gets a notification and sees the points on their profile.
 

@@ -59,9 +59,35 @@ export const UserModel = {
     return row?.n ?? 0;
   },
 
-  async insert(user: User, exec: Executor = db): Promise<User> {
-    const [row] = await exec.insert(users).values(userToRow(user)).returning();
+  /** Inserts a user; `passwordHash` is null for users who can't log in. */
+  async insert(
+    user: User,
+    exec: Executor = db,
+    passwordHash: string | null = null
+  ): Promise<User> {
+    const [row] = await exec
+      .insert(users)
+      .values({ ...userToRow(user), passwordHash })
+      .returning();
     return toUser(row);
+  },
+
+  async emailExists(email: string, exec: Executor = db): Promise<boolean> {
+    const [row] = await exec
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    return Boolean(row);
+  },
+
+  /** The user with this (lower-cased) email and their password hash, for login. */
+  async findCredentialsByEmail(
+    email: string,
+    exec: Executor = db
+  ): Promise<{ user: User; passwordHash: string | null } | undefined> {
+    const [row] = await exec.select().from(users).where(eq(users.email, email)).limit(1);
+    return row ? { user: toUser(row), passwordHash: row.passwordHash } : undefined;
   },
 
   /**

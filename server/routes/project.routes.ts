@@ -7,13 +7,14 @@ import {
   postTagReviewers,
 } from '../controllers/project.controller';
 import { asyncHandler } from '../middleware/asyncHandler';
+import { requireActor } from '../middleware/auth';
 
 const router = Router();
 
-router.post('/', asyncHandler(postProject));
-router.patch('/:id', asyncHandler(patchProject));
-router.post('/:id/tag-reviewers', asyncHandler(postTagReviewers));
-router.post('/:id/updates', asyncHandler(postProjectUpdate));
-router.post('/:id/feedback', asyncHandler(postFeedback));
+router.post('/', requireActor, asyncHandler(postProject));
+router.patch('/:id', requireActor, asyncHandler(patchProject));
+router.post('/:id/tag-reviewers', requireActor, asyncHandler(postTagReviewers));
+router.post('/:id/updates', requireActor, asyncHandler(postProjectUpdate));
+router.post('/:id/feedback', requireActor, asyncHandler(postFeedback));
 
 export default router;

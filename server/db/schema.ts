@@ -54,7 +54,24 @@ export const users = pgTable('users', {
   avatarBg: text('avatar_bg').notNull(),
   avatarText: text('avatar_text').notNull(),
   joinedAt: createdAt('joined_at'),
+  // scrypt hash (see server/utils/password.ts); null for users who can't log in.
+  passwordHash: text('password_hash'),
 });
+
+/** Sign-in sessions. Only a SHA-256 hash of each token is stored. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+  },
+  (t) => [index('sessions_user_id_idx').on(t.userId)]
+);
 
 export const projects = pgTable(
   'projects',
@@ -167,3 +184,4 @@ export type ProjectUpdateRow = typeof projectUpdates.$inferSelect;
 export type FeedbackRow = typeof feedback.$inferSelect;
 export type FeedbackReportRow = typeof feedbackReports.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
+export type SessionRow = typeof sessions.$inferSelect;

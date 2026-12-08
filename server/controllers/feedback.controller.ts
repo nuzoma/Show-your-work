@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { actorIdFrom } from '../middleware/auth';
 import type { FeedbackMark } from '../models/feedback.model';
 import {
   createFeedback,
@@ -10,7 +11,11 @@ import {
 
 /** POST /api/projects/:id/feedback — :id is the project id. */
 export async function postFeedback(req: Request, res: Response) {
-  const feedback = await createFeedback(req.params.id, req.body as CreateFeedbackInput);
+  const body = req.body as CreateFeedbackInput;
+  const feedback = await createFeedback(req.params.id, {
+    ...body,
+    reviewerId: actorIdFrom(req, body.reviewerId),
+  });
   res.status(201).json({ feedback });
 }
 
@@ -19,7 +24,7 @@ export async function patchMark(req: Request, res: Response) {
     actorId?: string;
     mark?: FeedbackMark | null;
   };
-  const result = await markFeedback(req.params.id, actorId, mark);
+  const result = await markFeedback(req.params.id, actorIdFrom(req, actorId), mark);
   res.json(result);
 }
 
@@ -28,7 +33,7 @@ export async function patchHide(req: Request, res: Response) {
     actorId?: string;
     hidden?: boolean;
   };
-  const feedback = await setFeedbackHidden(req.params.id, actorId, hidden);
+  const feedback = await setFeedbackHidden(req.params.id, actorIdFrom(req, actorId), hidden);
   res.json({ feedback });
 }
 
@@ -37,6 +42,6 @@ export async function postReport(req: Request, res: Response) {
     reporterId?: string;
     reason?: string;
   };
-  const feedback = await reportFeedback(req.params.id, reporterId, reason);
+  const feedback = await reportFeedback(req.params.id, actorIdFrom(req, reporterId), reason);
   res.json({ feedback });
 }
