@@ -85,7 +85,12 @@ export interface Feedback {
   createdAt: string;
 }
 
-export type NotificationType = 'tagged' | 'mention' | 'achievement';
+export type NotificationType =
+  | 'tagged'
+  | 'mention'
+  | 'achievement'
+  | 'feedback_received'
+  | 'feedback_marked';
 
 export interface Notification {
   id: string;

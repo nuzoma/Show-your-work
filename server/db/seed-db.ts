@@ -4,7 +4,8 @@
  *   bun run db:seed    seeds only if there are no users yet
  *   bun run db:reset   empties every table first, then seeds (refused in production)
  *
- * Every seeded feedback row is marked checked_by_team = true.
+ * Every seeded project is marked is_seeded = true and every seeded feedback
+ * row checked_by_team = true; /api/stats leaves both out.
  * Seeded users get the password in SEED_USER_PASSWORD so the team can log in
  * as them; without it they are created with no password (they can't log in).
  */
@@ -70,7 +71,9 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<S
       .values(data.users.map((u, i) => ({ ...userToRow(u), passwordHash: passwordHashes[i] })));
     // Projects, then feedback (with its reports), then project updates,
     // which can link to feedback.
-    await tx.insert(projects).values(data.projects.map(projectToRow));
+    await tx
+      .insert(projects)
+      .values(data.projects.map((p) => projectToRow(p, { isSeeded: true })));
     await FeedbackModel.insertMany(data.feedback, tx, { checkedByTeam: true });
     const updates = data.projects.flatMap((p) =>
       p.updates.map((u) => projectUpdateToRow(p.id, u))

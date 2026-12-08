@@ -127,8 +127,7 @@ export function toNotification(row: NotificationRow): Notification {
     id: row.id,
     recipientId: row.recipientId,
     actorId: row.actorId,
-    // Phase 3 adds feedback_received / feedback_marked to NotificationType.
-    type: row.type as Notification['type'],
+    type: row.type,
     projectId: row.projectId,
     feedbackId: optional(row.feedbackId),
     message: row.message,
@@ -156,7 +155,10 @@ export function userToRow(u: User): typeof users.$inferInsert {
   };
 }
 
-export function projectToRow(p: Project): typeof projects.$inferInsert {
+export function projectToRow(
+  p: Project,
+  options: { isSeeded?: boolean } = {}
+): typeof projects.$inferInsert {
   return {
     id: p.id,
     authorId: p.authorId,
@@ -169,6 +171,7 @@ export function projectToRow(p: Project): typeof projects.$inferInsert {
     description: p.description,
     pinnedQuestion: p.pinnedQuestion,
     taggedReviewerIds: p.taggedReviewerIds ?? [],
+    isSeeded: options.isSeeded ?? false,
     createdAt: toDate(p.createdAt),
   };
 }

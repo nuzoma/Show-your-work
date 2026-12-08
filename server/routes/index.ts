@@ -8,6 +8,7 @@ import demoRoutes from './demo.routes';
 import feedbackRoutes from './feedback.routes';
 import notificationRoutes from './notification.routes';
 import projectRoutes from './project.routes';
+import statsRoutes from './stats.routes';
 import userRoutes from './user.routes';
 
 /**
@@ -35,8 +36,9 @@ import userRoutes from './user.routes';
  *   PATCH  /notifications/:id/read
  *   POST   /notifications/read-all
  *   POST   /demo/seed-for-user
- *   POST   /ai/improve-description
- *   POST   /ai/suggest-reviewers
+ *   GET    /stats
+ *   POST   /ai/improve-description     (actor required)
+ *   POST   /ai/suggest-reviewers       (actor required)
  */
 const router = Router();
 
@@ -48,6 +50,7 @@ router.use('/projects', projectRoutes);
 router.use('/feedback', feedbackRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/demo', demoRoutes);
+router.use('/stats', statsRoutes);
 router.use('/ai', aiRoutes);
 
 export default router;

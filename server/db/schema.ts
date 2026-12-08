@@ -89,6 +89,8 @@ export const projects = pgTable(
     description: text('description').notNull(),
     pinnedQuestion: text('pinned_question').notNull(),
     taggedReviewerIds: emptyTextArray('tagged_reviewer_ids'),
+    // Created by the seed or by POST /api/demo/seed-for-user; left out of /api/stats.
+    isSeeded: boolean('is_seeded').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index('projects_author_id_idx').on(t.authorId)]

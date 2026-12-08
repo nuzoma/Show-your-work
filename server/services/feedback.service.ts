@@ -17,6 +17,12 @@ import { createUniqueId } from '../utils/ids';
 import { sendAchievementEmail } from './mail.service';
 import { addNotification } from './notification.service';
 
+/** How a mark is described in the reviewer's notification. */
+const MARK_LABELS: Record<FeedbackMark, string> = {
+  helpful: 'Was helpful',
+  improved: 'Improved my work',
+};
+
 export interface CreateFeedbackInput {
   reviewerId?: string;
   body?: string;
@@ -132,7 +138,24 @@ export async function createFeedback(
 
   return db.transaction(async (tx) => {
     const saved = await FeedbackModel.insert(newFeedback, tx);
+    // Tell the creator someone else left feedback (never for their own comments).
+    if (!isAuthorComment) {
+      await addNotification(
+        {
+          recipientId: project.authorId,
+          actorId: reviewer.id,
+          type: 'feedback_received',
+          projectId: project.id,
+          feedbackId: saved.id,
+          message: `${reviewer.name} left feedback on “${project.title}”.`,
+          createdAt: nowIso,
+        },
+        tx
+      );
+    }
     for (const recipientId of finalMentions) {
+      // A mentioned creator already gets feedback_received for this review.
+      if (!isAuthorComment && recipientId === project.authorId) continue;
       await addNotification(
         {
           recipientId,
@@ -182,7 +205,7 @@ async function awardNewAchievements(
   reviewer: User,
   project: Project,
   fb: Feedback,
-  actorId: string | undefined
+  actor: User | undefined
 ): Promise<{ titles: string[]; emails: AchievementEmail[] }> {
   const previouslyUnlocked = new Set(reviewer.unlockedAchievementIds ?? []);
   const nextSummary = await loadReviewerSummary(reviewer, tx);
@@ -200,7 +223,6 @@ async function awardNewAchievements(
     },
     tx
   );
-  const actor = await UserModel.findById(actorId, tx);
   const nowIso = new Date().toISOString();
 
   const titles: string[] = [];
@@ -262,7 +284,25 @@ export async function markFeedback(
     if (mark === null || !reviewer) {
       return { feedback: updated, titles: [] as string[], emails: [] as AchievementEmail[] };
     }
-    const { titles, emails } = await awardNewAchievements(tx, reviewer, project, updated, actorId);
+
+    const actor = await UserModel.findById(actorId, tx);
+    // Tell the reviewer their feedback was marked, unless the mark didn't change.
+    if (mark !== fb.mark) {
+      await addNotification(
+        {
+          recipientId: reviewer.id,
+          actorId: project.authorId,
+          type: 'feedback_marked',
+          projectId: project.id,
+          feedbackId: fb.id,
+          message: `${actor?.name || 'A creator'} marked your feedback on “${project.title}”: ${MARK_LABELS[mark]}`,
+          createdAt: new Date().toISOString(),
+        },
+        tx
+      );
+    }
+
+    const { titles, emails } = await awardNewAchievements(tx, reviewer, project, updated, actor);
     return { feedback: updated, titles, emails };
   });
 

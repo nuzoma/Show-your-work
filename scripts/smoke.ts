@@ -1,7 +1,7 @@
 /**
- * Smoke test: calls every endpoint in server/routes/index.ts (except the two
- * /api/ai/* endpoints, which need a Gemini key) against a running server and
- * checks status codes and response keys.
+ * Smoke test: calls every endpoint in server/routes/index.ts against a running
+ * server and checks status codes and response keys. The two /api/ai/* endpoints
+ * are only checked for their auth rule (they need a Gemini key to do more).
  *
  * Usage: bun run smoke            (BASE_URL defaults to http://localhost:3000)
  *        BASE_URL=https://... bun run smoke
@@ -355,7 +355,7 @@ async function featureFlow(mode: Mode, creator: Who, reviewer: Who) {
     'creator comments on own project',
     'POST',
     `/api/projects/${project.id}/feedback`,
-    as(mode, creator, 'reviewerId', { body: 'Thanks for the review!' }),
+    as(mode, creator, 'reviewerId', { body: `Thanks for the review, @${reviewer.name}!` }),
     201,
     ['feedback']
   );
@@ -452,8 +452,40 @@ async function featureFlow(mode: Mode, creator: Who, reviewer: Who) {
     reviewerNotifs.some((n: Json) => n.type === 'tagged' && n.projectId === project.id)
   );
   check(
-    'creator got a mention notification',
-    creatorNotifs.some((n: Json) => n.type === 'mention' && n.feedbackId === fb.id)
+    'mentioned creator gets no separate mention notification',
+    !creatorNotifs.some((n: Json) => n.type === 'mention' && n.feedbackId === fb.id)
+  );
+  check(
+    'reviewer mentioned in the creator’s reply got a mention notification',
+    reviewerNotifs.some((n: Json) => n.type === 'mention' && n.feedbackId === ownComment?.id)
+  );
+  check(
+    'creator got a feedback_received notification',
+    creatorNotifs.some(
+      (n: Json) =>
+        n.type === 'feedback_received' && n.feedbackId === fb.id && n.actorId === reviewer.id
+    )
+  );
+  check(
+    'no feedback_received for the creator’s own comment',
+    !creatorNotifs.some((n: Json) => n.type === 'feedback_received' && n.feedbackId === ownComment?.id)
+  );
+  const markedNotifs = reviewerNotifs.filter(
+    (n: Json) => n.type === 'feedback_marked' && n.feedbackId === fb.id
+  );
+  check(
+    'reviewer got one feedback_marked per mark (none for clearing)',
+    markedNotifs.length === 2,
+    `got ${markedNotifs.length}`
+  );
+  check(
+    'feedback_marked messages name the mark',
+    markedNotifs.some((n: Json) => n.message.endsWith(': Was helpful')) &&
+      markedNotifs.some((n: Json) => n.message.endsWith(': Improved my work'))
+  );
+  check(
+    'no feedback_marked sent to the creator',
+    !creatorNotifs.some((n: Json) => n.type === 'feedback_marked')
   );
 
   const first = reviewerNotifs[0];
@@ -578,6 +610,156 @@ async function privacyChecks(creator: Who, reviewer: Who, legacy: boolean) {
   }
 }
 
+// ------------------------------------------------------------------ stats
+
+const COUNT_KEYS = [
+  'totalFeedback',
+  'markedCount',
+  'markRate',
+  'helpfulCount',
+  'improvedCount',
+  'loopsClosed',
+];
+const CRAFT_NAMES = ['UI/UX', 'Product Writing', 'Frontend Dev', 'Brand Design', 'Illustration'];
+
+async function getStats(label: string): Promise<Json> {
+  const stats = await call(label, 'GET', '/api/stats', {}, 200, [
+    ...COUNT_KEYS,
+    'pilotFeedbackOnSeeded',
+    'byCraft',
+  ]);
+  return stats;
+}
+
+/** Differences in the counted fields between two stats objects. */
+function delta(before: Json, after: Json): Json {
+  const out: Json = {};
+  for (const k of COUNT_KEYS) {
+    if (k !== 'markRate') out[k] = (after[k] ?? 0) - (before[k] ?? 0);
+  }
+  return out;
+}
+
+function expectDelta(label: string, before: Json, after: Json, want: Json) {
+  const got = delta(before, after);
+  const full = { totalFeedback: 0, markedCount: 0, helpfulCount: 0, improvedCount: 0, loopsClosed: 0, ...want };
+  check(label, JSON.stringify(got) === JSON.stringify(full), `got ${JSON.stringify(got)}`);
+}
+
+/**
+ * Checks /api/stats by changing the data and comparing before/after.
+ * Runs with tokens. Assumes nothing else writes to the server meanwhile.
+ */
+async function statsChecks(creator: Who, reviewer: Who) {
+  section('Stats');
+  const s0 = await getStats('GET /api/stats');
+  check('markRate is between 0 and 1', s0.markRate >= 0 && s0.markRate <= 1);
+  check(
+    'byCraft has every craft with the same counts',
+    CRAFT_NAMES.every(
+      (c) =>
+        s0.byCraft?.[c] &&
+        JSON.stringify(Object.keys(s0.byCraft[c]).sort()) === JSON.stringify([...COUNT_KEYS].sort())
+    )
+  );
+
+  const CRAFT = 'Illustration';
+  const newProject = async (title: string) =>
+    (
+      await call(
+        `create ${title}`,
+        'POST',
+        '/api/projects',
+        {
+          token: creator.token,
+          body: { title: `${title} ${RUN_ID}`, craft: CRAFT, description: 'd', pinnedQuestion: 'q' },
+        },
+        201,
+        ['project']
+      )
+    ).project;
+  const leave = async (projectId: string, who: Who, body: string) =>
+    (
+      await call(
+        `${who === creator ? 'creator' : 'reviewer'} leaves "${body}"`,
+        'POST',
+        `/api/projects/${projectId}/feedback`,
+        { token: who.token, body: { body } },
+        201,
+        ['feedback']
+      )
+    ).feedback;
+  const mark = (id: string, m: string | null) =>
+    call(`mark ${m}`, 'PATCH', `/api/feedback/${id}/mark`, { token: creator.token, body: { mark: m } }, 200, [
+      'feedback',
+      'unlockedAchievements',
+    ]);
+
+  const p1 = await newProject('Stats project A');
+  const f1 = await leave(p1.id, reviewer, 'stats one');
+  const f2 = await leave(p1.id, reviewer, 'stats two');
+  await leave(p1.id, creator, 'creator reply');
+  const s1 = await getStats('stats after two reviews and a creator reply');
+  expectDelta('two reviews count, the creator’s reply does not', s0, s1, { totalFeedback: 2 });
+  expectDelta('byCraft follows the project craft', s0.byCraft[CRAFT], s1.byCraft[CRAFT], { totalFeedback: 2 });
+
+  await mark(f1.id, 'improved');
+  await mark(f2.id, 'helpful');
+  const s2 = await getStats('stats after marks');
+  expectDelta('an improved mark closes the loop', s1, s2, {
+    markedCount: 2,
+    helpfulCount: 1,
+    improvedCount: 1,
+    loopsClosed: 1,
+  });
+
+  await call('hide a review', 'PATCH', `/api/feedback/${f2.id}/hide`, { token: creator.token, body: { hidden: true } }, 200, [
+    'feedback',
+  ]);
+  const s3 = await getStats('stats after hiding');
+  expectDelta('hidden feedback is not counted', s2, s3, { totalFeedback: -1, markedCount: -1, helpfulCount: -1 });
+
+  const p2 = await newProject('Stats project B');
+  const f3 = await leave(p2.id, reviewer, 'stats three');
+  await mark(f3.id, 'helpful');
+  const s4 = await getStats('stats after a helpful mark only');
+  expectDelta('a helpful mark alone does not close the loop', s3, s4, {
+    totalFeedback: 1,
+    markedCount: 1,
+    helpfulCount: 1,
+  });
+  await call(
+    'post an update linked to the feedback',
+    'POST',
+    `/api/projects/${p2.id}/updates`,
+    { token: creator.token, body: { note: 'Applied it', linkedFeedbackId: f3.id } },
+    201,
+    ['project']
+  );
+  const s5 = await getStats('stats after a linked update');
+  expectDelta('a linked update closes the loop', s4, s5, { loopsClosed: 1 });
+
+  const demo = await call('seed demo data', 'POST', '/api/demo/seed-for-user', { token: creator.token, body: {} }, 201, [
+    'projects',
+    'feedback',
+  ]);
+  const s6 = await getStats('stats after demo seeding');
+  expectDelta('demo projects and feedback are not counted', s5, s6, {});
+  check('demo seeding leaves pilotFeedbackOnSeeded alone', s6.pilotFeedbackOnSeeded === s5.pilotFeedbackOnSeeded);
+
+  // A real review on a seeded (demo) project counts only as pilot feedback.
+  const demoProjectId = demo.projects?.[0]?.id;
+  await leave(demoProjectId, reviewer, 'pilot review');
+  await leave(demoProjectId, creator, 'author reply on demo');
+  const s7 = await getStats('stats after a review on a seeded project');
+  expectDelta('feedback on seeded projects is not in the main counts', s6, s7, {});
+  check(
+    'pilotFeedbackOnSeeded counts the real review, not the author’s reply',
+    s7.pilotFeedbackOnSeeded === s6.pilotFeedbackOnSeeded + 1,
+    `${s6.pilotFeedbackOnSeeded} → ${s7.pilotFeedbackOnSeeded}`
+  );
+}
+
 // ------------------------------------------------------------------ main
 
 async function main() {
@@ -605,6 +787,7 @@ async function main() {
   const { creator, reviewer } = await authChecks();
   await featureFlow('token', creator, reviewer);
   await privacyChecks(creator, reviewer, legacy);
+  await statsChecks(creator, reviewer);
 
   section('Writes with an invalid token');
   await call(
@@ -683,6 +866,22 @@ async function main() {
       'POST',
       '/api/notifications/read-all',
       { body: { userId: creator.id } },
+      401,
+      ERROR
+    );
+    await call(
+      'improve description without a token',
+      'POST',
+      '/api/ai/improve-description',
+      { body: { description: 'a long enough draft' } },
+      401,
+      ERROR
+    );
+    await call(
+      'suggest reviewers without a token',
+      'POST',
+      '/api/ai/suggest-reviewers',
+      { body: { description: 'd' } },
       401,
       ERROR
     );

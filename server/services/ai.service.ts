@@ -6,7 +6,12 @@ import { ProjectModel } from '../models/project.model';
 import { UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
 
-const GEMINI_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
+
+/** The Gemini model to call: GEMINI_MODEL, or the default above. */
+function geminiModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+}
 const MAX_SUGGESTIONS = 3;
 
 const IMPROVE_DESCRIPTION_INSTRUCTION =
@@ -27,6 +32,7 @@ export interface SuggestReviewersInput {
   craft?: Craft;
   description?: string;
   pinnedQuestion?: string;
+  /** Left out of the suggestions: the signed-in user (set by the controller). */
   excludeUserId?: string;
 }
 
@@ -49,14 +55,19 @@ function requireGeminiClient(): GoogleGenAI {
   });
 }
 
-/** Runs a Gemini call; any failure that is not already an HttpError becomes a 502. */
-async function callGemini<T>(fn: () => Promise<T>): Promise<T> {
+const AI_UNAVAILABLE = 'The AI helper is unavailable right now. Try again shortly.';
+
+/**
+ * Runs a Gemini call. Any failure becomes a 502 with a generic message; the
+ * real error is logged on the server only.
+ */
+async function callGemini<T>(label: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
-    if (err instanceof HttpError) throw err;
-    const msg = err instanceof Error ? err.message : 'AI service error.';
-    throw new HttpError(502, msg);
+    if (err instanceof HttpError && err.status !== 502) throw err;
+    console.error(`[ai] ${label} failed (model ${geminiModel()}):`, err instanceof Error ? err.message : err);
+    throw new HttpError(502, AI_UNAVAILABLE);
   }
 }
 
@@ -72,9 +83,9 @@ export async function improveDescription(input: ImproveDescriptionInput) {
 
   const ai = requireGeminiClient();
 
-  return callGemini(async () => {
+  return callGemini('improve-description', async () => {
     const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model: geminiModel(),
       contents: [
         `Craft: ${craft || 'General'}`,
         `Project Title: ${(title || 'Untitled').trim().slice(0, 120)}`,
@@ -173,9 +184,9 @@ export async function suggestReviewers(
   });
   const profileMap = new Map(candidateProfiles.map((c) => [c.userId, c]));
 
-  return callGemini(async () => {
+  return callGemini('suggest-reviewers', async () => {
     const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model: geminiModel(),
       contents: [
         `Project Craft: ${targetCraft}`,
         `Project Title: ${(title || 'Untitled Project').trim().slice(0, 120)}`,

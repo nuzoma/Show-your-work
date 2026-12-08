@@ -57,9 +57,13 @@ export const ProjectModel = {
   },
 
   /** Inserts projects together with any updates they already carry. */
-  async insertMany(list: Project[], exec: Executor = db): Promise<void> {
+  async insertMany(
+    list: Project[],
+    exec: Executor = db,
+    options: { isSeeded?: boolean } = {}
+  ): Promise<void> {
     if (list.length === 0) return;
-    await exec.insert(projects).values(list.map(projectToRow));
+    await exec.insert(projects).values(list.map((p) => projectToRow(p, options)));
     const updates = list.flatMap((p) => p.updates.map((u) => projectUpdateToRow(p.id, u)));
     if (updates.length > 0) {
       await exec.insert(projectUpdates).values(updates);
