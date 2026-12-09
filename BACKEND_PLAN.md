@@ -234,7 +234,23 @@ Goal: users sign in with email and password, and the server decides who is actin
 - Step 6: `runInBackground` hands its work to `waitUntil` (`@vercel/functions`). Outside Vercel it does nothing.
 - To confirm on the preview: Express sees the original path after the rewrite (smoke covers every route), a mark answers in under 1 second, and the achievement and reset emails arrive.
 
+**Test data on main:** never run tests against main or a deployment that uses it. To remove test data that got there anyway, the owner runs `scripts/cleanup-test-data.ts` (`bun run db:cleanup-tests`). It lists the test accounts and projects and every count, deletes only after `yes`, and never touches seeded users and projects or `checked_by_team` feedback:
+
+```bash
+read -rs MAIN_URL; echo
+node -e 'console.log(new URL(process.argv[1]).hostname)' "$MAIN_URL"   # must be main's host
+DATABASE_URL="$MAIN_URL" DATABASE_URL_POOLED= bun run db:cleanup-tests
+unset MAIN_URL
+```
+
 **Request size:** Vercel functions accept request and response bodies up to 4.5 MB. Images used to be stored inline as base64, so `/api/state` (which returns every project) would soon pass that cap. Fixed in Phase 4.5: images go to Vercel Blob and only URLs are stored.
+
+---
+
+## After the hackathon
+
+1. **Separate Blob store for dev.** Dev and production share one Vercel Blob store, so local test uploads land in the production store. Create a dev store and use its `BLOB_READ_WRITE_TOKEN` in local `.env`.
+2. **Remove leftover test uploads.** Add a step to `scripts/cleanup-test-data.ts` that deletes test uploads no project uses (`projects/smoke-…`, `projects/name-…` from local runs). Today the script only deletes images of the test projects it removes.
 
 ---
 
