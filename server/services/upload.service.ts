@@ -27,7 +27,9 @@ export async function handleImageUpload(
   req: Request,
   res: Response
 ): Promise<{ type: string; clientToken?: string }> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+  // The store's read-write token signs short-lived client tokens; it never leaves the server.
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (!token) {
     throw new HttpError(503, 'Image uploads are not configured on this server.');
   }
   const body = req.body as HandleUploadBody | undefined;
@@ -36,6 +38,7 @@ export async function handleImageUpload(
   }
 
   return handleUpload({
+    token,
     body,
     request: req,
     onBeforeGenerateToken: async (pathname) => {

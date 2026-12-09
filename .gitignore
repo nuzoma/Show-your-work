@@ -9,3 +9,5 @@ coverage/
 
 # Vercel CLI link (project and org ids)
 .vercel/
+
+.vercel
