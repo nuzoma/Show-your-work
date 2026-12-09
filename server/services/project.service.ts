@@ -5,7 +5,7 @@ import { Project, ProjectModel, ProjectUpdate } from '../models/project.model.js
 import { User, UserModel } from '../models/user.model.js';
 import { HttpError } from '../utils/HttpError.js';
 import { createUniqueId } from '../utils/ids.js';
-import { isCraft, optionalText, sanitizeReviewerIds } from '../utils/validation.js';
+import { cleanImageUrl, isCraft, optionalText, sanitizeReviewerIds } from '../utils/validation.js';
 import { addNotification } from './notification.service.js';
 
 export interface CreateProjectInput {
@@ -85,7 +85,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
     authorId: author.id,
     title: title.trim().slice(0, 100),
     craft,
-    imageUrl: optionalText(input.imageUrl),
+    imageUrl: cleanImageUrl(input.imageUrl),
     liveUrl: optionalText(input.liveUrl),
     codeSnippet: optionalText(input.codeSnippet, 4000),
     writingExcerpt: optionalText(input.writingExcerpt, 4000),
@@ -176,7 +176,7 @@ export async function addProjectUpdate(id: string, input: AddUpdateInput): Promi
 
   const update: ProjectUpdate = {
     id: createUniqueId('upd'),
-    imageUrl: input.imageUrl?.trim() || project.imageUrl,
+    imageUrl: cleanImageUrl(input.imageUrl) || project.imageUrl,
     note: note.trim().slice(0, 600),
     linkedFeedbackId,
     createdAt: new Date().toISOString(),

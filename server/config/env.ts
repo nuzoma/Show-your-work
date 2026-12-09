@@ -12,8 +12,15 @@ export const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 export const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
-/** Max size of incoming JSON bodies (images are sent inline as data URLs). */
-export const JSON_BODY_LIMIT = '8mb';
+/**
+ * Max size of incoming JSON bodies. Images are not sent inline: the browser
+ * uploads them to Vercel Blob (POST /api/uploads) and sends only the URL.
+ */
+export const JSON_BODY_LIMIT = '100kb';
+
+/** Image uploads (Vercel Blob): allowed types and the size limit. */
+export const UPLOAD_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 
 /** Max connections in the Postgres pool (use 1 on serverless). */
 export const DB_POOL_MAX = (() => {

@@ -8,6 +8,7 @@ import feedbackRoutes from './feedback.routes.js';
 import notificationRoutes from './notification.routes.js';
 import projectRoutes from './project.routes.js';
 import statsRoutes from './stats.routes.js';
+import uploadRoutes from './upload.routes.js';
 import userRoutes from './user.routes.js';
 
 /**
@@ -40,6 +41,7 @@ import userRoutes from './user.routes.js';
  *   GET    /stats
  *   POST   /ai/improve-description     (actor required)
  *   POST   /ai/suggest-reviewers       (actor required)
+ *   POST   /uploads                    [auth] client token for a Vercel Blob image upload
  */
 const router = Router();
 
@@ -52,5 +54,6 @@ router.use('/feedback', feedbackRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/stats', statsRoutes);
 router.use('/ai', aiRoutes);
+router.use('/uploads', uploadRoutes);
 
 export default router;

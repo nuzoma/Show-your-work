@@ -193,6 +193,15 @@ Goal: users sign in with email and password, and the server decides who is actin
 3. `POST /api/auth/reset-password` `{ token, password }`: the token works **once**. It sets the new password (same rules as sign up), marks every unused link of that account as used, and **ends every session** of the account. An unknown, expired or used token is a 400.
 4. Frontend: a "Forgot password?" link in the log in form, a reset page at `#reset-password/<token>`, and a show/hide toggle on every password field. After a reset, the user is signed out and the log in modal opens.
 
+### 4.5 Images on Vercel Blob (added before the first deploy)
+
+1. `POST /api/uploads` uses `handleUpload` from `@vercel/blob/client`. `onBeforeGenerateToken` runs `requireActor` and requires a signed-in user, allows only `image/jpeg`, `image/png` and `image/webp`, at most 5 MB, under `projects/`, with a random suffix. `onUploadCompleted` is not used (it doesn't run on localhost). Without `BLOB_READ_WRITE_TOKEN` the route answers 503.
+2. Frontend (post-project and post-update forms): check type and 5 MB, resize to at most 1600 px wide in the browser (this also strips metadata such as GPS), upload with `upload()` from `@vercel/blob/client` when the form is submitted, and send only the returned URL as `imageUrl`.
+3. Backend: `imageUrl` must be an `https://` URL or a `/images/...` path; a `data:` URL is a 400. The JSON body limit is 100 KB; oversized or malformed bodies get a JSON `{ error }` (413 / 400).
+4. Seed images moved from `src/assets/images/` to `public/images/`; paths in `server/db/seed.ts` and the sample picker are `/images/...` (the `/src/...` paths don't exist in a production build).
+
+**Checks:** lint, build and smoke pass. Smoke covers the upload token (401 without sign-in, 400 for a bad path, a real upload when the server has a Blob token), `data:` URLs refused, a body over 100 KB refused, and `/api/state` staying small with no inline images.
+
 ### 4.4 Email off the request path, and error toasts (added during Phase 4)
 
 1. A mark sends **one** achievement email listing everything that mark unlocked (it used to send one per achievement).
@@ -207,11 +216,11 @@ Goal: users sign in with email and password, and the server decides who is actin
 
 ## Phase 5: deploy to Vercel with Neon
 
-1. Database: add **Neon** from the Vercel Marketplace to the project. It injects `DATABASE_URL`. Use the **pooled** connection string and set `DB_POOL_MAX=1` on Vercel.
+1. Database: the existing Neon project's **main** branch (no Marketplace integration). Set on Vercel: `DATABASE_URL` (main, direct), `DATABASE_URL_POOLED` (main, pooled; the app connects through it) and `DB_POOL_MAX=1`. The function runs in `iad1` (`regions` in `vercel.json`), next to Neon in us-east-1.
 2. `server/app.ts` must not load Vite in production: move the Vite import inside the development branch (dynamic `import('vite')`).
 3. Express runs on Vercel as one function: add an entry that **exports** the Express app (no `listen`). Keep `server/index.ts` with `listen` for local dev. Vercel builds the frontend with `vite build` and serves it statically. `/api/*` goes to the Express function. Add `vercel.json` only if the zero-config detection doesn't route correctly, and test with a preview deployment.
-4. Run `bun run db:migrate` against the production database, then `bun run db:seed` once.
-5. Environment variables on Vercel: `DATABASE_URL`, `DB_POOL_MAX=1`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `APP_URL`, `SMTP_*` (optional), `SEED_USER_PASSWORD`, `ALLOW_LEGACY_ACTOR_ID=false`.
+4. Run `bun run db:migrate` against the production database, then `bun run db:seed` once (run by the owner from their machine; check the host first).
+5. Environment variables on Vercel: `DATABASE_URL`, `DATABASE_URL_POOLED`, `DB_POOL_MAX=1`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `APP_URL`, `SMTP_*` and `EMAIL_FROM` (optional), `BLOB_READ_WRITE_TOKEN`, `SEED_USER_PASSWORD`, `ALLOW_LEGACY_ACTOR_ID=false`.
 6. Emails are sent in the background after the response (`runInBackground` in `server/utils/background.ts`). On Vercel a function may be stopped once it has responded, so `runInBackground` must pass the work to `waitUntil` from `@vercel/functions` (add the package). Check on a preview deployment that a mark still answers in under 1 second and the achievement email arrives, and the same for a reset email.
 
 **Checks:** a preview deployment passes `bun run smoke` with `BASE_URL` set to the preview URL. Data persists across redeploys.
@@ -223,7 +232,7 @@ Goal: users sign in with email and password, and the server decides who is actin
 - Step 6: `runInBackground` hands its work to `waitUntil` (`@vercel/functions`). Outside Vercel it does nothing.
 - To confirm on the preview: Express sees the original path after the rewrite (smoke covers every route), a mark answers in under 1 second, and the achievement and reset emails arrive.
 
-**Known limit:** Vercel functions accept request bodies up to 4.5 MB. Images are sent inline as base64, so the 4 MB image limit in the post form allows bodies around 5.3 MB, and images over about 3.3 MB will fail with 413 on Vercel.
+**Request size:** Vercel functions accept request and response bodies up to 4.5 MB. Images used to be stored inline as base64, so `/api/state` (which returns every project) would soon pass that cap. Fixed in Phase 4.5: images go to Vercel Blob and only URLs are stored.
 
 ---
 

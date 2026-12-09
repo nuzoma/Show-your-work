@@ -30,6 +30,7 @@ import {
   User,
 } from '../types';
 import { api } from '../api';
+import { checkImageFile, uploadImage } from '../utils/imageUpload';
 import { computeReviewerSummary, formatShortDate } from '../utils/reputation';
 import { CraftTag, LevelBadge } from './CraftTag';
 
@@ -177,6 +178,9 @@ export function ProjectDetail({
   const [updateNote, setUpdateNote] = useState('');
   const [linkedFeedbackId, setLinkedFeedbackId] = useState('');
   const [postingUpdate, setPostingUpdate] = useState(false);
+  // A picked file is uploaded when the update is published.
+  const [pendingUpdateFile, setPendingUpdateFile] = useState<File | null>(null);
+  const [updateError, setUpdateError] = useState('');
 
   // AI Description Improvement state
   const [improvingDesc, setImprovingDesc] = useState(false);
@@ -504,28 +508,40 @@ export function ProjectDetail({
 
   function handleUpdateFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setUpdateImageUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    const problem = checkImageFile(file);
+    if (problem) {
+      setUpdateError(problem);
+      return;
+    }
+    setPendingUpdateFile(file);
+    setUpdateImageUrl('');
+    setUpdateError('');
   }
 
   async function handleUpdateSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!updateNote.trim()) return;
     setPostingUpdate(true);
+    setUpdateError('');
+    let imageUrl: string;
+    try {
+      imageUrl = pendingUpdateFile ? await uploadImage(pendingUpdateFile) : updateImageUrl.trim();
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : 'Image upload failed. Try again.');
+      setPostingUpdate(false);
+      return;
+    }
     try {
       await onPostUpdate(project.id, {
-        imageUrl: updateImageUrl.trim() || project.imageUrl || '',
+        imageUrl: imageUrl || project.imageUrl || '',
         note: updateNote.trim(),
         linkedFeedbackId: linkedFeedbackId || undefined,
       });
       setUpdateNote('');
       setLinkedFeedbackId('');
+      setPendingUpdateFile(null);
       setShowUpdateForm(false);
     } catch {
       // App shows an error toast; the form keeps what was typed.
@@ -1078,7 +1094,7 @@ export function ProjectDetail({
                         <span>Upload</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp"
                           onChange={handleUpdateFile}
                           className="sr-only"
                         />
@@ -1086,9 +1102,16 @@ export function ProjectDetail({
                     </div>
                     <input
                       type="text"
-                      value={updateImageUrl.startsWith('data:') ? '' : updateImageUrl}
-                      onChange={(e) => setUpdateImageUrl(e.target.value)}
-                      placeholder="Image URL or upload file"
+                      value={updateImageUrl}
+                      onChange={(e) => {
+                        setPendingUpdateFile(null);
+                        setUpdateImageUrl(e.target.value);
+                      }}
+                      placeholder={
+                        pendingUpdateFile
+                          ? `${pendingUpdateFile.name} (uploads when you publish)`
+                          : 'https:// image URL or upload a file (max 5 MB)'
+                      }
                       className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                     />
                   </div>
@@ -1115,6 +1138,12 @@ export function ProjectDetail({
                   </div>
                 </div>
 
+                {updateError && (
+                  <p role="alert" className="text-xs text-[#EF4444]">
+                    {updateError}
+                  </p>
+                )}
+
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
@@ -1128,7 +1157,11 @@ export function ProjectDetail({
                     disabled={postingUpdate}
                     className="px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
                   >
-                    {postingUpdate ? 'Saving...' : 'Publish Update'}
+                    {postingUpdate
+                      ? pendingUpdateFile
+                        ? 'Uploading image...'
+                        : 'Saving...'
+                      : 'Publish Update'}
                   </button>
                 </div>
               </form>

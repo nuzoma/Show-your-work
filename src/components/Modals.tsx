@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -19,6 +19,7 @@ import {
 import { api } from '../api';
 import { CraftTag, LevelBadge } from './CraftTag';
 import { PasswordInput } from './PasswordInput';
+import { checkImageFile, uploadImage } from '../utils/imageUpload';
 
 export type AuthTab = 'login' | 'signup';
 /** Where the auth modal opens: a tab, or the "Forgot password?" panel. */
@@ -487,27 +488,27 @@ const SAMPLE_SHOWCASES: { craft: Craft; label: string; url: string }[] = [
   {
     craft: 'UI/UX',
     label: 'SaaS Checkout UI',
-    url: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
+    url: '/images/project_fintech_checkout_1795847834899.jpg',
   },
   {
     craft: 'Product Writing',
     label: 'Editorial Guide',
-    url: '/src/assets/images/project_editorial_handbook_1795847835017.jpg',
+    url: '/images/project_editorial_handbook_1795847835017.jpg',
   },
   {
     craft: 'Frontend Dev',
     label: 'Analytics Dashboard',
-    url: '/src/assets/images/project_climate_dashboard_1795847835948.jpg',
+    url: '/images/project_climate_dashboard_1795847835948.jpg',
   },
   {
     craft: 'Brand Design',
     label: 'Brand Stationery',
-    url: '/src/assets/images/project_botanical_brand_1795847835856.jpg',
+    url: '/images/project_botanical_brand_1795847835856.jpg',
   },
   {
     craft: 'Illustration',
     label: 'Mobile Reading App',
-    url: '/src/assets/images/project_mobile_habit_1795847836475.jpg',
+    url: '/images/project_mobile_habit_1795847836475.jpg',
   },
 ];
 
@@ -627,6 +628,9 @@ export function PostProjectModal({
   const [imageUrl, setImageUrl] = useState(initialIsVisual ? initialSample : '');
   const [showOptionalImage, setShowOptionalImage] = useState(initialIsVisual);
   const [hasCustomImage, setHasCustomImage] = useState(false);
+  // A picked file is uploaded on submit; until then it is shown from a local preview URL.
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [liveUrl, setLiveUrl] = useState('');
   const [codeSnippet, setCodeSnippet] = useState('');
   const [writingExcerpt, setWritingExcerpt] = useState('');
@@ -674,23 +678,38 @@ export function PostProjectModal({
     }
   }
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  /** Replaces the picked file (or clears it with null). */
+  function choosePendingFile(file: File | null) {
+    setPendingFile(file);
+    setPreviewUrl(file ? URL.createObjectURL(file) : '');
+  }
+
+  /** Sets a typed or sample image URL, dropping any picked file. */
+  function chooseImageUrl(url: string) {
+    choosePendingFile(null);
+    setImageUrl(url);
+  }
+
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setError('Please pick an image smaller than 4 MB.');
+    const problem = checkImageFile(file);
+    if (problem) {
+      setError(problem);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-        setHasCustomImage(true);
-        setShowOptionalImage(true);
-        setError('');
-      }
-    };
-    reader.readAsDataURL(file);
+    choosePendingFile(file);
+    setImageUrl('');
+    setHasCustomImage(true);
+    setShowOptionalImage(true);
+    setError('');
   }
 
   function toggleTaggedReviewer(userId: string) {
@@ -759,10 +778,12 @@ export function PostProjectModal({
     setSubmitting(true);
     setError('');
     try {
+      // Upload the picked image first; only its URL is sent with the project.
+      const finalImageUrl = pendingFile ? await uploadImage(pendingFile) : imageUrl.trim();
       const created = await onCreateProject({
         title,
         craft,
-        imageUrl: imageUrl.trim() || undefined,
+        imageUrl: finalImageUrl || undefined,
         liveUrl: liveUrl.trim() || undefined,
         codeSnippet:
           craft === 'Frontend Dev' && codeSnippet.trim()
@@ -1241,7 +1262,7 @@ export function PostProjectModal({
                       type="button"
                       onClick={() => {
                         setShowOptionalImage(false);
-                        setImageUrl('');
+                        chooseImageUrl('');
                         setHasCustomImage(false);
                       }}
                       className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
@@ -1254,7 +1275,7 @@ export function PostProjectModal({
                     <span>Upload</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handleFileChange}
                       className="sr-only"
                     />
@@ -1264,9 +1285,9 @@ export function PostProjectModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-start">
                 <div className="sm:col-span-2 aspect-[4/3] rounded-xl overflow-hidden bg-[#F8F9FA] border border-[#E5E7EB]">
-                  {imageUrl ? (
+                  {previewUrl || imageUrl ? (
                     <img
-                      src={imageUrl}
+                      src={previewUrl || imageUrl}
                       alt="Project preview"
                       className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
@@ -1280,12 +1301,16 @@ export function PostProjectModal({
                 <div className="sm:col-span-3 space-y-2.5 min-w-0">
                   <input
                     type="text"
-                    value={imageUrl.startsWith('data:') ? '' : imageUrl}
+                    value={imageUrl}
                     onChange={(e) => {
-                      setImageUrl(e.target.value);
+                      chooseImageUrl(e.target.value);
                       setHasCustomImage(true);
                     }}
-                    placeholder="Paste an image URL or pick a sample"
+                    placeholder={
+                      pendingFile
+                        ? `${pendingFile.name} (uploads when you post)`
+                        : 'Paste an https:// image URL or pick a sample'
+                    }
                     className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                   />
                   <div className="flex flex-wrap gap-1.5">
@@ -1294,11 +1319,11 @@ export function PostProjectModal({
                         key={sample.label}
                         type="button"
                         onClick={() => {
-                          setImageUrl(sample.url);
+                          chooseImageUrl(sample.url);
                           setHasCustomImage(true);
                         }}
                         className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          imageUrl === sample.url
+                          !pendingFile && imageUrl === sample.url
                             ? 'bg-[#4F46E5] text-white'
                             : 'bg-[#F8F9FA] border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827]'
                         }`}
@@ -1344,7 +1369,7 @@ export function PostProjectModal({
               disabled={submitting}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
-              {submitting ? 'Publishing...' : 'Publish Project'}
+              {submitting ? (pendingFile ? 'Uploading image...' : 'Publishing...') : 'Publish Project'}
             </button>
           </div>
         </div>

@@ -15,6 +15,7 @@
  * against a server that already has data. It does write to that server's data.
  */
 
+import { upload } from '@vercel/blob/client';
 import { createSeedData } from '../server/db/seed';
 
 const BASE_URL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
@@ -886,6 +887,145 @@ function expectDelta(label: string, before: Json, after: Json, want: Json) {
  * Checks /api/stats by changing the data and comparing before/after.
  * Runs with tokens. Assumes nothing else writes to the server meanwhile.
  */
+// ------------------------------------------------------------------ images
+
+/** A 1×1 transparent PNG. */
+const TINY_PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='),
+  (c) => c.charCodeAt(0)
+);
+
+function tokenRequest(pathname: string) {
+  return {
+    type: 'blob.generate-client-token',
+    payload: { pathname, clientPayload: null, multipart: false },
+  };
+}
+
+/**
+ * Images: uploads go to Vercel Blob and only URLs are stored. Real uploads
+ * run only when the server has BLOB_READ_WRITE_TOKEN (otherwise it answers 503).
+ */
+async function imageChecks(creator: Who) {
+  section('Images (Vercel Blob uploads)');
+
+  const probe = await fetch(`${BASE_URL}/api/uploads`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creator.token}` },
+    body: JSON.stringify(tokenRequest('projects/probe.png')),
+  });
+  const configured = probe.status !== 503;
+  console.log(`  uploads configured on the server: ${configured}`);
+
+  if (!configured) {
+    check('upload route answers 503 {error} without a Blob token', (await probe.json()).error !== undefined);
+  } else {
+    await call('upload token without sign-in', 'POST', '/api/uploads', { body: tokenRequest('projects/a.png') }, 401, ERROR);
+    await call(
+      'upload token for a path outside projects/',
+      'POST',
+      '/api/uploads',
+      { token: creator.token, body: tokenRequest('avatars/a.png') },
+      400,
+      ERROR
+    );
+    await call(
+      'upload token when signed in',
+      'POST',
+      '/api/uploads',
+      { token: creator.token, body: tokenRequest('projects/a.png') },
+      200,
+      ['clientToken', 'type']
+    );
+
+    let blobUrl = '';
+    try {
+      const result = await upload(`projects/smoke-${RUN_ID}.png`, new Blob([TINY_PNG], { type: 'image/png' }), {
+        access: 'public',
+        handleUploadUrl: `${BASE_URL}/api/uploads`,
+        contentType: 'image/png',
+        headers: { Authorization: `Bearer ${creator.token}` },
+      });
+      blobUrl = result.url;
+    } catch (err) {
+      check('upload a PNG to Blob', false, (err as Error).message);
+    }
+    if (blobUrl) {
+      check('upload a PNG to Blob', blobUrl.startsWith('https://'));
+      const fetched = await fetch(blobUrl);
+      check('the uploaded image is public', fetched.ok && (fetched.headers.get('content-type') || '').startsWith('image/png'));
+      const created = await call(
+        'create a project with the uploaded image',
+        'POST',
+        '/api/projects',
+        {
+          token: creator.token,
+          body: { title: `Image ${RUN_ID}`, craft: 'UI/UX', description: 'd', pinnedQuestion: 'q', imageUrl: blobUrl },
+        },
+        201,
+        ['project']
+      );
+      check('the project stores the Blob URL', created.project?.imageUrl === blobUrl);
+    }
+
+    let textRefused = false;
+    try {
+      await upload(`projects/smoke-${RUN_ID}.txt`, new Blob(['not an image'], { type: 'text/plain' }), {
+        access: 'public',
+        handleUploadUrl: `${BASE_URL}/api/uploads`,
+        contentType: 'text/plain',
+        headers: { Authorization: `Bearer ${creator.token}` },
+      });
+    } catch {
+      textRefused = true;
+    }
+    check('a non-image upload is refused', textRefused);
+  }
+
+  const project = (body: Json) => ({
+    token: creator.token,
+    body: { title: `Image rules ${RUN_ID}`, craft: 'UI/UX', description: 'd', pinnedQuestion: 'q', ...body },
+  });
+  await call('project with a data: image', 'POST', '/api/projects', project({ imageUrl: 'data:image/png;base64,iVBORw0KGgo=' }), 400, ERROR);
+  await call('project with an http:// image', 'POST', '/api/projects', project({ imageUrl: 'http://example.com/a.png' }), 400, ERROR);
+  await call('project with a /src/ path', 'POST', '/api/projects', project({ imageUrl: '/src/assets/images/a.jpg' }), 400, ERROR);
+  const seeded = await call(
+    'project with a /images/ path',
+    'POST',
+    '/api/projects',
+    project({ imageUrl: '/images/project_fintech_checkout_1795847834899.jpg' }),
+    201,
+    ['project']
+  );
+  const projectId = seeded.project?.id;
+  await call(
+    'update with a data: image',
+    'POST',
+    `/api/projects/${projectId}/updates`,
+    { token: creator.token, body: { note: 'n', imageUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
+    400,
+    ERROR
+  );
+  await call(
+    'a body over 100 KB',
+    'POST',
+    '/api/projects',
+    project({ description: 'x'.repeat(120 * 1024) }),
+    413,
+    ERROR
+  );
+
+  const seedImage = await fetch(`${BASE_URL}/images/project_fintech_checkout_1795847834899.jpg`);
+  check('seed images are served from /images/', seedImage.ok && (seedImage.headers.get('content-type') || '').startsWith('image/'));
+
+  const stateRes = await fetch(`${BASE_URL}/api/state`, { headers: { Authorization: `Bearer ${creator.token}` } });
+  const stateText = await stateRes.text();
+  const kb = Math.round(stateText.length / 1024);
+  check(`/api/state stays small (${kb} KB, limit 1024 KB)`, stateText.length < 1024 * 1024);
+  check('/api/state has no inline data: images', !stateText.includes('data:image'));
+  check('/api/state has no /src/ image paths', !stateText.includes('/src/assets/'));
+}
+
 async function statsChecks(creator: Who, reviewer: Who) {
   section('Stats');
   const s0 = await getStats('GET /api/stats');
@@ -1025,6 +1165,7 @@ async function main() {
   await featureFlow('token', creator, reviewer);
   await privacyChecks(creator, reviewer, legacy);
   await statsChecks(creator, reviewer);
+  await imageChecks(creator);
 
   section('Writes with an invalid token');
   await call(

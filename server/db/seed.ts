@@ -87,7 +87,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-julian',
       title: 'Design System Elevation & Surface Audit',
       craft: 'UI/UX',
-      imageUrl: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
+      imageUrl: '/images/project_fintech_checkout_1795847834899.jpg',
       liveUrl: 'https://figma.com/file/elevation-token-audit',
       description:
         'Refactored our multi-surface card elevation tokens so white content cards sit cleanly on #F8F9FA without heavy drop shadows or competing borders.',
@@ -102,7 +102,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-maya',
       title: 'AuraFlow Subscription Checkout',
       craft: 'UI/UX',
-      imageUrl: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
+      imageUrl: '/images/project_fintech_checkout_1795847834899.jpg',
       liveUrl: 'https://auraflow.design/checkout-v2',
       description:
         'A two-column SaaS subscription checkout designed to reduce cart abandonment during the annual billing step. Built to keep payment details airy while anchoring the order summary on the right.',
@@ -144,7 +144,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-elena',
       title: 'Voice & Tone Editorial Handbook',
       craft: 'Product Writing',
-      imageUrl: '/src/assets/images/project_editorial_handbook_1795847835017.jpg',
+      imageUrl: '/images/project_editorial_handbook_1795847835017.jpg',
       liveUrl: 'https://handbook.contentcraft.org',
       writingExcerpt:
         'When a payment fails, never blame the customer or hide behind vague error codes. Lead with what happened in plain language, reassure them their data is safe, and offer one immediate recovery action.',
@@ -156,7 +156,7 @@ export function createSeedData(): SeedData {
       updates: [
         {
           id: 'upd-1',
-          imageUrl: '/src/assets/images/project_editorial_handbook_1795847835017.jpg',
+          imageUrl: '/images/project_editorial_handbook_1795847835017.jpg',
           note: 'Shortened the Section 1.2 callouts by 35% and added concrete before/after microcopy pairs based on Maya’s review.',
           linkedFeedbackId: 'fb-elena-1',
           createdAt: '2026-11-27T09:00:00Z',
@@ -168,7 +168,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-marcus',
       title: 'Calm Telemetry Web Analytics',
       craft: 'Frontend Dev',
-      imageUrl: '/src/assets/images/project_climate_dashboard_1795847835948.jpg',
+      imageUrl: '/images/project_climate_dashboard_1795847835948.jpg',
       liveUrl: 'https://calmtelemetry.dev/demo',
       codeSnippet: `function formatDelta(value: number, invertPolarity = false) {
   const positive = invertPolarity ? value < 0 : value > 0;
@@ -189,7 +189,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-priya',
       title: 'Lys & Luna Apothecary Identity',
       craft: 'Brand Design',
-      imageUrl: '/src/assets/images/project_botanical_brand_1795847835856.jpg',
+      imageUrl: '/images/project_botanical_brand_1795847835856.jpg',
       description:
         'Full stationery and rigid box packaging system for a small-batch botanical skincare studio. Designed around blind-embossed letterheads and soft lavender wax seals.',
       pinnedQuestion:
@@ -202,7 +202,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-maya',
       title: 'Kanso Daily Reading Tracker',
       craft: 'UI/UX',
-      imageUrl: '/src/assets/images/project_mobile_habit_1795847836475.jpg',
+      imageUrl: '/images/project_mobile_habit_1795847836475.jpg',
       description:
         'An iOS reading companion focused on calm daily habits rather than aggressive streak guilt. Features a soft peach progress ring and single-tap resume card.',
       pinnedQuestion:
@@ -215,7 +215,7 @@ export function createSeedData(): SeedData {
       authorId: 'user-priya',
       title: 'Quiet Reading Spot Illustrations',
       craft: 'Illustration',
-      imageUrl: '/src/assets/images/project_mobile_habit_1795847836475.jpg',
+      imageUrl: '/images/project_mobile_habit_1795847836475.jpg',
       description:
         'Warm editorial spot illustrations and soft-peach character scenes crafted for mobile empty states and onboarding cards.',
       pinnedQuestion:
