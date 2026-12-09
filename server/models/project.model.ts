@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, SQL } from 'drizzle-orm';
-import type { Project, ProjectUpdate } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { projectToRow, projectUpdateToRow, toProject } from '../db/mappers';
-import { ProjectRow, projects, ProjectUpdateRow, projectUpdates } from '../db/schema';
+import type { Project, ProjectUpdate } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { projectToRow, projectUpdateToRow, toProject } from '../db/mappers.js';
+import { ProjectRow, projects, ProjectUpdateRow, projectUpdates } from '../db/schema.js';
 
-export type { Project, ProjectUpdate } from '../../src/types';
+export type { Project, ProjectUpdate } from '../../src/types.js';
 
 /** Loads each project's updates (newest first) and builds API projects. */
 async function withUpdates(rows: ProjectRow[], exec: Executor): Promise<Project[]> {

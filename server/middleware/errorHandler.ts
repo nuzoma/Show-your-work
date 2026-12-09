@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
-import { HttpError } from '../utils/HttpError';
+import { HttpError } from '../utils/HttpError.js';
 
 /**
  * Turns an HttpError into `{ error: message }` with its status code.

@@ -1,8 +1,8 @@
-import { toPublicUser } from '../db/mappers';
-import { Feedback, FeedbackModel } from '../models/feedback.model';
-import { NotificationModel } from '../models/notification.model';
-import { ProjectModel } from '../models/project.model';
-import { UserModel } from '../models/user.model';
+import { toPublicUser } from '../db/mappers.js';
+import { Feedback, FeedbackModel } from '../models/feedback.model.js';
+import { NotificationModel } from '../models/notification.model.js';
+import { ProjectModel } from '../models/project.model.js';
+import { UserModel } from '../models/user.model.js';
 
 /**
  * Who is asking for the state:

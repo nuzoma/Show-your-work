@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { actorIdFrom } from '../middleware/auth';
+import { actorIdFrom } from '../middleware/auth.js';
 import {
   addProjectUpdate,
   AddUpdateInput,
@@ -8,7 +8,7 @@ import {
   deleteProject,
   tagReviewers,
   updateProjectDescription,
-} from '../services/project.service';
+} from '../services/project.service.js';
 
 export async function postProject(req: Request, res: Response) {
   const body = req.body as CreateProjectInput;

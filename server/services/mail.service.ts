@@ -1,6 +1,6 @@
 import nodemailer, { Transporter } from 'nodemailer';
-import { ReviewerAchievement, ReviewerSummary, User } from '../../src/types';
-import { IS_PRODUCTION } from '../config/env';
+import { ReviewerAchievement, ReviewerSummary, User } from '../../src/types.js';
+import { IS_PRODUCTION } from '../config/env.js';
 
 /*
  * Outgoing email. Callers send in the background (see server/utils/background.ts),

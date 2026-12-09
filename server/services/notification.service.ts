@@ -1,8 +1,8 @@
-import { db, Executor } from '../db/client';
-import { Notification, NotificationModel, NotificationType } from '../models/notification.model';
-import { UserModel } from '../models/user.model';
-import { HttpError } from '../utils/HttpError';
-import { createUniqueId } from '../utils/ids';
+import { db, Executor } from '../db/client.js';
+import { Notification, NotificationModel, NotificationType } from '../models/notification.model.js';
+import { UserModel } from '../models/user.model.js';
+import { HttpError } from '../utils/HttpError.js';
+import { createUniqueId } from '../utils/ids.js';
 
 interface NewNotification {
   recipientId: string;

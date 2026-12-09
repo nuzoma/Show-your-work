@@ -1,11 +1,11 @@
 import type { Request, Response } from 'express';
-import { actorIdFrom } from '../middleware/auth';
+import { actorIdFrom } from '../middleware/auth.js';
 import {
   improveDescription,
   ImproveDescriptionInput,
   suggestReviewers,
   SuggestReviewersInput,
-} from '../services/ai.service';
+} from '../services/ai.service.js';
 
 export async function postImproveDescription(req: Request, res: Response) {
   const result = await improveDescription(req.body as ImproveDescriptionInput);

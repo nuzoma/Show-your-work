@@ -7,7 +7,7 @@ import {
   ReputationLevel,
   ReviewerAchievement,
   ReviewerSummary,
-} from '../types';
+} from '../types.js';
 
 const DEMO_DAY_CUTOFF = new Date('2026-12-11T23:59:59Z').getTime();
 

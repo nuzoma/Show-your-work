@@ -6,7 +6,7 @@ import type {
   Project,
   ProjectUpdate,
   User,
-} from '../../src/types';
+} from '../../src/types.js';
 import type {
   feedback,
   feedbackReports,
@@ -20,7 +20,7 @@ import type {
   ProjectUpdateRow,
   users,
   UserRow,
-} from './schema';
+} from './schema.js';
 
 /*
  * Converts between database rows and the API types in src/types.ts.

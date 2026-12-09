@@ -1,10 +1,10 @@
 import { asc, eq, inArray, sql } from 'drizzle-orm';
-import type { User } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { toUser, userToRow } from '../db/mappers';
-import { feedback, users } from '../db/schema';
+import type { User } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { toUser, userToRow } from '../db/mappers.js';
+import { feedback, users } from '../db/schema.js';
 
-export type { User } from '../../src/types';
+export type { User } from '../../src/types.js';
 
 /** Fields of a user that can change after sign-up. */
 export type UserChanges = Partial<Omit<User, 'id' | 'joinedAt'>>;

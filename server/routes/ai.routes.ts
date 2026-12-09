@@ -2,9 +2,9 @@ import { Router } from 'express';
 import {
   postImproveDescription,
   postSuggestReviewers,
-} from '../controllers/ai.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { requireActor } from '../middleware/auth';
+} from '../controllers/ai.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requireActor } from '../middleware/auth.js';
 
 const router = Router();
 

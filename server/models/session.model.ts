@@ -1,8 +1,8 @@
 import { and, eq, gt, lte } from 'drizzle-orm';
-import type { User } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { toUser } from '../db/mappers';
-import { sessions, users } from '../db/schema';
+import type { User } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { toUser } from '../db/mappers.js';
+import { sessions, users } from '../db/schema.js';
 
 /** Data access for the `sessions` table. */
 export const SessionModel = {

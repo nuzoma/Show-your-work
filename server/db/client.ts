@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { DB_POOL_MAX, getDatabaseUrl } from '../config/env';
-import * as schema from './schema';
+import { DB_POOL_MAX, getDatabaseUrl } from '../config/env.js';
+import * as schema from './schema.js';
 
 const { url, pooled } = getDatabaseUrl();
 

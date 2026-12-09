@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { patchHide, patchMark, postReport } from '../controllers/feedback.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { requireActor } from '../middleware/auth';
+import { patchHide, patchMark, postReport } from '../controllers/feedback.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requireActor } from '../middleware/auth.js';
 
 const router = Router();
 

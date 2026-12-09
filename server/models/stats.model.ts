@@ -1,7 +1,7 @@
 import { and, count, eq, isNotNull, ne } from 'drizzle-orm';
-import type { Craft, FeedbackMark } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { feedback, projects, projectUpdates } from '../db/schema';
+import type { Craft, FeedbackMark } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { feedback, projects, projectUpdates } from '../db/schema.js';
 
 export interface CountedFeedbackRow {
   id: string;

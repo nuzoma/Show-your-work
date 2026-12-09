@@ -3,9 +3,9 @@ import {
   getNotifications,
   patchRead,
   postReadAll,
-} from '../controllers/notification.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { requireActor, requireAuth } from '../middleware/auth';
+} from '../controllers/notification.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requireActor, requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 

@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
-import type { Feedback, FeedbackMark, FeedbackReport } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { feedbackReportToRow, feedbackToRow, toFeedback } from '../db/mappers';
-import { feedback, FeedbackReportRow, feedbackReports, FeedbackRow, projects } from '../db/schema';
+import type { Feedback, FeedbackMark, FeedbackReport } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { feedbackReportToRow, feedbackToRow, toFeedback } from '../db/mappers.js';
+import { feedback, FeedbackReportRow, feedbackReports, FeedbackRow, projects } from '../db/schema.js';
 
-export type { Feedback, FeedbackMark, FeedbackPin, FeedbackReport } from '../../src/types';
+export type { Feedback, FeedbackMark, FeedbackPin, FeedbackReport } from '../../src/types.js';
 
 /** Loads each item's reports (oldest first) and builds API feedback. */
 async function withReports(rows: FeedbackRow[], exec: Executor): Promise<Feedback[]> {

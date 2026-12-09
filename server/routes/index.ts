@@ -1,14 +1,14 @@
 import { Router } from 'express';
-import { getState } from '../controllers/state.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { optionalAuth } from '../middleware/auth';
-import aiRoutes from './ai.routes';
-import authRoutes from './auth.routes';
-import feedbackRoutes from './feedback.routes';
-import notificationRoutes from './notification.routes';
-import projectRoutes from './project.routes';
-import statsRoutes from './stats.routes';
-import userRoutes from './user.routes';
+import { getState } from '../controllers/state.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { optionalAuth } from '../middleware/auth.js';
+import aiRoutes from './ai.routes.js';
+import authRoutes from './auth.routes.js';
+import feedbackRoutes from './feedback.routes.js';
+import notificationRoutes from './notification.routes.js';
+import projectRoutes from './project.routes.js';
+import statsRoutes from './stats.routes.js';
+import userRoutes from './user.routes.js';
 
 /**
  * All API routes, mounted under /api in app.ts.

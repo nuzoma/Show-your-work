@@ -1,8 +1,8 @@
-import { Feedback, Notification, Project, User } from '../../src/types';
+import { Feedback, Notification, Project, User } from '../../src/types.js';
 import {
   computeReviewerAchievements,
   computeReviewerSummary,
-} from '../../src/utils/reputation';
+} from '../../src/utils/reputation.js';
 
 /** Everything createSeedData() builds; seed-db.ts writes it to Postgres. */
 export interface SeedData {

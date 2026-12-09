@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
-import { UpdateUserInput, updateUser } from '../services/user.service';
-import { HttpError } from '../utils/HttpError';
+import { UpdateUserInput, updateUser } from '../services/user.service.js';
+import { HttpError } from '../utils/HttpError.js';
 
 /** Signed-in users may update only their own profile. */
 export async function patchUser(req: Request, res: Response) {

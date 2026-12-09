@@ -1,10 +1,10 @@
-import { Craft } from '../../src/types';
-import { User, UserChanges, UserModel } from '../models/user.model';
-import { getInitials, pickAvatarPalette } from '../utils/avatar';
-import { isUniqueViolation } from '../utils/dbErrors';
-import { HttpError } from '../utils/HttpError';
-import { createUniqueId } from '../utils/ids';
-import { isCraft, isValidEmail } from '../utils/validation';
+import { Craft } from '../../src/types.js';
+import { User, UserChanges, UserModel } from '../models/user.model.js';
+import { getInitials, pickAvatarPalette } from '../utils/avatar.js';
+import { isUniqueViolation } from '../utils/dbErrors.js';
+import { HttpError } from '../utils/HttpError.js';
+import { createUniqueId } from '../utils/ids.js';
+import { isCraft, isValidEmail } from '../utils/validation.js';
 
 const DEFAULT_ROLE = 'Creator & Reviewer';
 const DEFAULT_BIO = 'Sharing finished work and giving thoughtful, actionable critique.';

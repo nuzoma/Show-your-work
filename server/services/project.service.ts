@@ -1,12 +1,12 @@
-import { Craft } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { FeedbackModel } from '../models/feedback.model';
-import { Project, ProjectModel, ProjectUpdate } from '../models/project.model';
-import { User, UserModel } from '../models/user.model';
-import { HttpError } from '../utils/HttpError';
-import { createUniqueId } from '../utils/ids';
-import { isCraft, optionalText, sanitizeReviewerIds } from '../utils/validation';
-import { addNotification } from './notification.service';
+import { Craft } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { FeedbackModel } from '../models/feedback.model.js';
+import { Project, ProjectModel, ProjectUpdate } from '../models/project.model.js';
+import { User, UserModel } from '../models/user.model.js';
+import { HttpError } from '../utils/HttpError.js';
+import { createUniqueId } from '../utils/ids.js';
+import { isCraft, optionalText, sanitizeReviewerIds } from '../utils/validation.js';
+import { addNotification } from './notification.service.js';
 
 export interface CreateProjectInput {
   authorId?: string;

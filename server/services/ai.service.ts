@@ -1,11 +1,11 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { CRAFTS, Craft, ReviewerSuggestion } from '../../src/types';
-import { computeReviewerSummary } from '../../src/utils/reputation';
-import { db } from '../db/client';
-import { FeedbackModel } from '../models/feedback.model';
-import { ProjectModel } from '../models/project.model';
-import { UserModel } from '../models/user.model';
-import { HttpError } from '../utils/HttpError';
+import { CRAFTS, Craft, ReviewerSuggestion } from '../../src/types.js';
+import { computeReviewerSummary } from '../../src/utils/reputation.js';
+import { db } from '../db/client.js';
+import { FeedbackModel } from '../models/feedback.model.js';
+import { ProjectModel } from '../models/project.model.js';
+import { UserModel } from '../models/user.model.js';
+import { HttpError } from '../utils/HttpError.js';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
 

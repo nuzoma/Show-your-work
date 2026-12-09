@@ -1,14 +1,14 @@
 import { Router } from 'express';
-import { postFeedback } from '../controllers/feedback.controller';
+import { postFeedback } from '../controllers/feedback.controller.js';
 import {
   deleteProjectById,
   patchProject,
   postProject,
   postProjectUpdate,
   postTagReviewers,
-} from '../controllers/project.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { requireActor } from '../middleware/auth';
+} from '../controllers/project.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requireActor } from '../middleware/auth.js';
 
 const router = Router();
 

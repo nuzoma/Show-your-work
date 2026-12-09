@@ -7,9 +7,9 @@ import {
   postResetPassword,
   postSignup,
   register,
-} from '../controllers/auth.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { requireAuth } from '../middleware/auth';
+} from '../controllers/auth.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 

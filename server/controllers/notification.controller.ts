@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express';
-import { actorIdFrom } from '../middleware/auth';
+import { actorIdFrom } from '../middleware/auth.js';
 import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
-} from '../services/notification.service';
+} from '../services/notification.service.js';
 
 /** The signed-in user's notifications (requireAuth). */
 export async function getNotifications(req: Request, res: Response) {

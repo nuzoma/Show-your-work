@@ -9,7 +9,7 @@ import {
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
-import { CRAFTS, Craft } from '../../src/types';
+import { CRAFTS, Craft } from '../../src/types.js';
 
 /*
  * Database schema. IDs are text and keep the app's existing formats

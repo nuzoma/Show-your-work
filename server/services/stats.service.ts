@@ -1,5 +1,5 @@
-import { CRAFTS, Craft } from '../../src/types';
-import { CountedFeedbackRow, StatsModel } from '../models/stats.model';
+import { CRAFTS, Craft } from '../../src/types.js';
+import { CountedFeedbackRow, StatsModel } from '../models/stats.model.js';
 
 export interface StatsCounts {
   totalFeedback: number;

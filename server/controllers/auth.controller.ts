@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { ALLOW_LEGACY_ACTOR_ID } from '../config/env';
+import { ALLOW_LEGACY_ACTOR_ID } from '../config/env.js';
 import {
   LoginInput,
   login,
@@ -9,9 +9,9 @@ import {
   resetPassword,
   signup,
   SignupInput,
-} from '../services/auth.service';
-import { RegisterInput, registerUser } from '../services/user.service';
-import { HttpError } from '../utils/HttpError';
+} from '../services/auth.service.js';
+import { RegisterInput, registerUser } from '../services/user.service.js';
+import { HttpError } from '../utils/HttpError.js';
 
 export async function postSignup(req: Request, res: Response) {
   const result = await signup(req.body as SignupInput);

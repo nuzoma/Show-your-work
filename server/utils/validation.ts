@@ -1,4 +1,4 @@
-import { CRAFTS, Craft } from '../../src/types';
+import { CRAFTS, Craft } from '../../src/types.js';
 
 export const MAX_TAGGED_REVIEWERS = 5;
 

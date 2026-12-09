@@ -216,6 +216,15 @@ Goal: users sign in with email and password, and the server decides who is actin
 
 **Checks:** a preview deployment passes `bun run smoke` with `BASE_URL` set to the preview URL. Data persists across redeploys.
 
+**Done in code (on `feat/phase-5-vercel`):**
+- Step 2: `server/app.ts` imports Vite only in development. `createApiApp()` is the API alone; `createApp()` adds the frontend for local use.
+- Step 3: `api/index.ts` exports the API app. `vercel.json` sets the Vite framework, `bun run build`, output `dist`, and rewrites `/api/(.*)` to the function. It is needed because Vercel's zero-config Express ignores `express.static` and doesn't know about a Vite build.
+- Relative imports in `server/` (and `src/utils/reputation.ts`) end in `.js`. Vercel compiles the function file by file without bundling, and with `"type": "module"` Node needs the extension. A local check (transpile without bundling, run with plain Node, `NODE_ENV=production`) answers `/api/stats` and `/api/state`.
+- Step 6: `runInBackground` hands its work to `waitUntil` (`@vercel/functions`). Outside Vercel it does nothing.
+- To confirm on the preview: Express sees the original path after the rewrite (smoke covers every route), a mark answers in under 1 second, and the achievement and reset emails arrive.
+
+**Known limit:** Vercel functions accept request bodies up to 4.5 MB. Images are sent inline as base64, so the 4 MB image limit in the post form allows bodies around 5.3 MB, and images over about 3.3 MB will fail with 413 on Vercel.
+
 ---
 
 ## Out of scope

@@ -12,14 +12,14 @@
 import 'dotenv/config';
 import { sql } from 'drizzle-orm';
 import { pathToFileURL } from 'url';
-import { IS_PRODUCTION } from '../config/env';
-import { hashPassword } from '../utils/password';
-import { FeedbackModel } from '../models/feedback.model';
-import { NotificationModel } from '../models/notification.model';
-import { closeDb, db } from './client';
-import { projectToRow, projectUpdateToRow, userToRow } from './mappers';
-import { projects, projectUpdates, users } from './schema';
-import { createSeedData } from './seed';
+import { IS_PRODUCTION } from '../config/env.js';
+import { hashPassword } from '../utils/password.js';
+import { FeedbackModel } from '../models/feedback.model.js';
+import { NotificationModel } from '../models/notification.model.js';
+import { closeDb, db } from './client.js';
+import { projectToRow, projectUpdateToRow, userToRow } from './mappers.js';
+import { projects, projectUpdates, users } from './schema.js';
+import { createSeedData } from './seed.js';
 
 export interface SeedResult {
   seeded: boolean;

@@ -1,6 +1,6 @@
 import { and, count, eq, gt, gte, isNull } from 'drizzle-orm';
-import { db, Executor } from '../db/client';
-import { passwordResets } from '../db/schema';
+import { db, Executor } from '../db/client.js';
+import { passwordResets } from '../db/schema.js';
 
 /** Data access for the `password_resets` table. */
 export const PasswordResetModel = {

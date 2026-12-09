@@ -1,22 +1,22 @@
-import type { ReviewerAchievement, ReviewerSummary } from '../../src/types';
+import type { ReviewerAchievement, ReviewerSummary } from '../../src/types.js';
 import {
   computeReviewerAchievements,
   computeReviewerSummary,
-} from '../../src/utils/reputation';
-import { db, Executor, Transaction } from '../db/client';
+} from '../../src/utils/reputation.js';
+import { db, Executor, Transaction } from '../db/client.js';
 import {
   Feedback,
   FeedbackMark,
   FeedbackModel,
   FeedbackPin,
-} from '../models/feedback.model';
-import { Project, ProjectModel } from '../models/project.model';
-import { User, UserModel } from '../models/user.model';
-import { HttpError } from '../utils/HttpError';
-import { createUniqueId } from '../utils/ids';
-import { sendAchievementEmail } from './mail.service';
-import { runInBackground } from '../utils/background';
-import { addNotification, addNotifications } from './notification.service';
+} from '../models/feedback.model.js';
+import { Project, ProjectModel } from '../models/project.model.js';
+import { User, UserModel } from '../models/user.model.js';
+import { HttpError } from '../utils/HttpError.js';
+import { createUniqueId } from '../utils/ids.js';
+import { sendAchievementEmail } from './mail.service.js';
+import { runInBackground } from '../utils/background.js';
+import { addNotification, addNotifications } from './notification.service.js';
 
 /** How a mark is described in the reviewer's notification. */
 const MARK_LABELS: Record<FeedbackMark, string> = {

@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
-import { isLegacyRequest } from '../middleware/auth';
-import { getAppState, StateViewer } from '../services/state.service';
+import { isLegacyRequest } from '../middleware/auth.js';
+import { getAppState, StateViewer } from '../services/state.service.js';
 
 export async function getState(req: Request, res: Response) {
   const viewer: StateViewer = req.user

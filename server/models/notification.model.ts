@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, getTableColumns, isNull, SQL } from 'drizzle-orm';
-import type { Notification } from '../../src/types';
-import { db, Executor } from '../db/client';
-import { notificationToRow, toNotification } from '../db/mappers';
-import { notifications, projects } from '../db/schema';
+import type { Notification } from '../../src/types.js';
+import { db, Executor } from '../db/client.js';
+import { notificationToRow, toNotification } from '../db/mappers.js';
+import { notifications, projects } from '../db/schema.js';
 
-export type { Notification, NotificationType } from '../../src/types';
+export type { Notification, NotificationType } from '../../src/types.js';
 
 /**
  * Notifications whose project still exists (not soft-deleted), newest first.

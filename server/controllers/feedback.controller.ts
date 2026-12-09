@@ -1,13 +1,13 @@
 import type { Request, Response } from 'express';
-import { actorIdFrom } from '../middleware/auth';
-import type { FeedbackMark } from '../models/feedback.model';
+import { actorIdFrom } from '../middleware/auth.js';
+import type { FeedbackMark } from '../models/feedback.model.js';
 import {
   createFeedback,
   CreateFeedbackInput,
   markFeedback,
   reportFeedback,
   setFeedbackHidden,
-} from '../services/feedback.service';
+} from '../services/feedback.service.js';
 
 /** POST /api/projects/:id/feedback — :id is the project id. */
 export async function postFeedback(req: Request, res: Response) {

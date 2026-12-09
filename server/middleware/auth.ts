@@ -1,9 +1,9 @@
 import type { Request, RequestHandler } from 'express';
-import { ALLOW_LEGACY_ACTOR_ID } from '../config/env';
-import { getSessionByToken } from '../services/auth.service';
-import { HttpError } from '../utils/HttpError';
-import { readBearerToken } from '../utils/tokens';
-import { asyncHandler } from './asyncHandler';
+import { ALLOW_LEGACY_ACTOR_ID } from '../config/env.js';
+import { getSessionByToken } from '../services/auth.service.js';
+import { HttpError } from '../utils/HttpError.js';
+import { readBearerToken } from '../utils/tokens.js';
+import { asyncHandler } from './asyncHandler.js';
 
 const SIGN_IN_REQUIRED = 'Please sign in.';
 const SESSION_EXPIRED = 'Your session has expired. Please sign in again.';

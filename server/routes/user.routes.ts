@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { patchUser } from '../controllers/user.controller';
-import { asyncHandler } from '../middleware/asyncHandler';
-import { requireActor } from '../middleware/auth';
+import { patchUser } from '../controllers/user.controller.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requireActor } from '../middleware/auth.js';
 
 const router = Router();
 

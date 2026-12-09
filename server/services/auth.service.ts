@@ -1,22 +1,22 @@
-import { Craft } from '../../src/types';
+import { Craft } from '../../src/types.js';
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   PASSWORD_RESET_MAX_PER_HOUR,
   PASSWORD_RESET_TTL_MS,
   SESSION_TTL_MS,
-} from '../config/env';
-import { db } from '../db/client';
-import { PasswordResetModel } from '../models/password-reset.model';
-import { SessionModel } from '../models/session.model';
-import { User, UserModel } from '../models/user.model';
-import { HttpError } from '../utils/HttpError';
-import { createUniqueId } from '../utils/ids';
-import { getDummyHash, hashPassword, verifyPassword } from '../utils/password';
-import { runInBackground } from '../utils/background';
-import { createResetToken, createSessionToken, hashToken } from '../utils/tokens';
-import { sendPasswordResetEmail } from './mail.service';
-import { buildNewUser, cleanEmailInput, withEmailConflict } from './user.service';
+} from '../config/env.js';
+import { db } from '../db/client.js';
+import { PasswordResetModel } from '../models/password-reset.model.js';
+import { SessionModel } from '../models/session.model.js';
+import { User, UserModel } from '../models/user.model.js';
+import { HttpError } from '../utils/HttpError.js';
+import { createUniqueId } from '../utils/ids.js';
+import { getDummyHash, hashPassword, verifyPassword } from '../utils/password.js';
+import { runInBackground } from '../utils/background.js';
+import { createResetToken, createSessionToken, hashToken } from '../utils/tokens.js';
+import { sendPasswordResetEmail } from './mail.service.js';
+import { buildNewUser, cleanEmailInput, withEmailConflict } from './user.service.js';
 
 const BAD_CREDENTIALS = 'Incorrect email or password.';
 
