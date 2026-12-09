@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { CRAFTS, Craft, ReviewerSuggestion } from '../../src/types';
 import { computeReviewerSummary } from '../../src/utils/reputation';
+import { db } from '../db/client';
 import { FeedbackModel } from '../models/feedback.model';
 import { ProjectModel } from '../models/project.model';
 import { UserModel } from '../models/user.model';
@@ -151,7 +152,8 @@ export async function suggestReviewers(
 
   const [users, projects, feedback] = await Promise.all([
     UserModel.all(),
-    ProjectModel.all(),
+    // Deleted projects included: reputation still counts marks on them.
+    ProjectModel.all(db, { includeDeleted: true }),
     FeedbackModel.all(),
   ]);
   const targetCraft: Craft = CRAFTS.includes(craft as Craft) ? (craft as Craft) : 'UI/UX';

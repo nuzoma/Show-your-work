@@ -31,12 +31,17 @@ export interface CreateFeedbackInput {
   mentionedUserIds?: string[];
 }
 
-async function findFeedbackOr404(id: string, exec: Executor = db): Promise<Feedback> {
+/** The feedback and its project; 404 if either is missing or the project was deleted. */
+async function findFeedbackOr404(
+  id: string,
+  exec: Executor = db
+): Promise<{ fb: Feedback; project: Project }> {
   const fb = await FeedbackModel.findById(id, exec);
-  if (!fb) {
+  const project = fb ? await ProjectModel.findById(fb.projectId, exec) : undefined;
+  if (!fb || !project) {
     throw new HttpError(404, 'Feedback not found.');
   }
-  return fb;
+  return { fb, project };
 }
 
 /** Clamps a pin to 0–100% on both axes with one decimal place; undefined if invalid. */
@@ -180,7 +185,10 @@ export async function createFeedback(
 async function loadReviewerSummary(reviewer: User, exec: Executor): Promise<ReviewerSummary> {
   const reviewerFeedback = await FeedbackModel.findByReviewer(reviewer.id, exec);
   const projectIds = Array.from(new Set(reviewerFeedback.map((f) => f.projectId)));
-  const reviewedProjects = await ProjectModel.findByIds(projectIds, exec);
+  // Deleted projects included: reviewers keep the points they earned on them.
+  const reviewedProjects = await ProjectModel.findByIds(projectIds, exec, {
+    includeDeleted: true,
+  });
   return computeReviewerSummary(
     reviewer.id,
     reviewer.primaryCraft,
@@ -268,9 +276,8 @@ export async function markFeedback(
   }
 
   const result = await db.transaction(async (tx) => {
-    const fb = await findFeedbackOr404(id, tx);
-    const project = await ProjectModel.findById(fb.projectId, tx);
-    if (!project || project.authorId !== actorId) {
+    const { fb, project } = await findFeedbackOr404(id, tx);
+    if (project.authorId !== actorId) {
       throw new HttpError(403, 'Only the project creator can mark feedback.');
     }
     if (fb.reviewerId === actorId) {
@@ -318,9 +325,8 @@ export async function setFeedbackHidden(
   actorId: string | undefined,
   hidden: boolean | undefined
 ): Promise<Feedback> {
-  const fb = await findFeedbackOr404(id);
-  const project = await ProjectModel.findById(fb.projectId);
-  if (!project || project.authorId !== actorId) {
+  const { project } = await findFeedbackOr404(id);
+  if (project.authorId !== actorId) {
     throw new HttpError(403, 'Only the project creator can hide comments.');
   }
 
@@ -333,7 +339,7 @@ export async function reportFeedback(
   reporterId: string | undefined,
   reason: string | undefined
 ): Promise<Feedback> {
-  const fb = await findFeedbackOr404(id);
+  const { fb } = await findFeedbackOr404(id);
   if (!reporterId || !(await UserModel.exists(reporterId))) {
     throw new HttpError(401, 'Please sign in to report a comment.');
   }

@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Trash2,
   Upload,
   UserPlus,
   X,
@@ -28,6 +29,7 @@ import {
   ReviewerSuggestion,
   User,
 } from '../types';
+import { api } from '../api';
 import { computeReviewerSummary, formatShortDate } from '../utils/reputation';
 import { CraftTag, LevelBadge } from './CraftTag';
 
@@ -61,6 +63,7 @@ interface ProjectDetailProps {
   ) => Promise<void>;
   onUpdateDescription: (projectId: string, description: string) => Promise<void>;
   onTagReviewers: (projectId: string, reviewerIds: string[]) => Promise<void>;
+  onDeleteProject: (projectId: string) => Promise<void>;
 }
 
 function escapeRegExp(str: string): string {
@@ -142,6 +145,7 @@ export function ProjectDetail({
   onPostUpdate,
   onUpdateDescription,
   onTagReviewers,
+  onDeleteProject,
 }: ProjectDetailProps) {
   const [body, setBody] = useState('');
   const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
@@ -176,6 +180,9 @@ export function ProjectDetail({
 
   // AI Description Improvement state
   const [improvingDesc, setImprovingDesc] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [descSuggestion, setDescSuggestion] = useState<{
     improvedDescription: string;
     tips: string[];
@@ -353,20 +360,17 @@ export function ProjectDetail({
     setImprovingDesc(true);
     setDescAiError('');
     try {
-      const res = await fetch('/api/ai/improve-description', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: project.title,
-          craft: project.craft,
-          description: project.description,
-          pinnedQuestion: project.pinnedQuestion,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not generate suggestions.');
-      }
+      const data = await api<{ improvedDescription: string; tips?: string[] }>(
+        '/api/ai/improve-description',
+        {
+          body: {
+            title: project.title,
+            craft: project.craft,
+            description: project.description,
+            pinnedQuestion: project.pinnedQuestion,
+          },
+        }
+      );
       setDescSuggestion({
         improvedDescription: data.improvedDescription,
         tips: data.tips || [],
@@ -395,21 +399,18 @@ export function ProjectDetail({
     setSuggestingReviewers(true);
     setReviewerAiError('');
     try {
-      const res = await fetch('/api/ai/suggest-reviewers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: project.title,
-          craft: project.craft,
-          description: project.description,
-          pinnedQuestion: project.pinnedQuestion,
-          excludeUserId: project.authorId,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not suggest reviewers.');
-      }
+      // The server leaves out the signed-in user (the creator) from suggestions.
+      const data = await api<{ suggestions?: ReviewerSuggestion[] }>(
+        '/api/ai/suggest-reviewers',
+        {
+          body: {
+            title: project.title,
+            craft: project.craft,
+            description: project.description,
+            pinnedQuestion: project.pinnedQuestion,
+          },
+        }
+      );
       setReviewerSuggestions(data.suggestions || []);
     } catch (err) {
       setReviewerAiError(
@@ -525,6 +526,18 @@ export function ProjectDetail({
 
   const craftTheme = CRAFT_THEME[project.craft];
   const hasImage = Boolean(project.imageUrl) && !imageFailed;
+
+  async function handleConfirmDelete() {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      // On success App goes back to the feed and this view unmounts.
+      await onDeleteProject(project.id);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete the project.');
+      setDeleting(false);
+    }
+  }
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
@@ -781,6 +794,17 @@ export function ProjectDetail({
                       <span>
                         {improvingDesc ? 'Improving description...' : 'Improve description with AI'}
                       </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError('');
+                        setConfirmingDelete(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#EF4444] hover:text-[#B91C1C] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Delete project</span>
                     </button>
                   </div>
                 )}
@@ -1511,6 +1535,14 @@ export function ProjectDetail({
                         <div className="text-xs text-[#6B7280] mt-0.5 tabular-nums">
                           {formatShortDate(fb.createdAt)}
                           {fb.hidden && ' · Hidden'}
+                          {fb.checkedByTeam && (
+                            <span
+                              className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#6B7280] bg-[#F3F4F6]"
+                              title="Demo feedback written and checked by the Show Your Work team"
+                            >
+                              Checked by team
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1706,6 +1738,50 @@ export function ProjectDetail({
             onClick={(e) => e.stopPropagation()}
             className="max-w-full max-h-full rounded-xl object-contain shadow-2xl"
           />
+        </div>
+      )}
+      {confirmingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-project-title"
+          aria-describedby="delete-project-desc"
+        >
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-[#E5E7EB] space-y-4">
+            <div>
+              <h2 id="delete-project-title" className="text-lg font-bold text-[#111827] tracking-tight">
+                Delete “{project.title}”?
+              </h2>
+              <p id="delete-project-desc" className="text-sm text-[#6B7280] mt-1.5">
+                This removes the project for everyone. Reviewers keep the points they earned from it.
+              </p>
+            </div>
+            {deleteError && (
+              <p role="alert" className="text-sm text-[#EF4444]">
+                {deleteError}
+              </p>
+            )}
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+                className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] disabled:opacity-50 cursor-pointer"
+                autoFocus
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#EF4444] rounded-full hover:bg-[#DC2626] disabled:opacity-50 cursor-pointer"
+              >
+                {deleting ? 'Deleting...' : 'Delete project'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </main>

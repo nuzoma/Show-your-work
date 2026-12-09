@@ -4,7 +4,6 @@ import { asyncHandler } from '../middleware/asyncHandler';
 import { optionalAuth } from '../middleware/auth';
 import aiRoutes from './ai.routes';
 import authRoutes from './auth.routes';
-import demoRoutes from './demo.routes';
 import feedbackRoutes from './feedback.routes';
 import notificationRoutes from './notification.routes';
 import projectRoutes from './project.routes';
@@ -26,6 +25,7 @@ import userRoutes from './user.routes';
  *   PATCH  /users/:id
  *   POST   /projects
  *   PATCH  /projects/:id
+ *   DELETE /projects/:id              (creator only; soft delete)
  *   POST   /projects/:id/tag-reviewers
  *   POST   /projects/:id/updates
  *   POST   /projects/:id/feedback
@@ -35,7 +35,6 @@ import userRoutes from './user.routes';
  *   GET    /notifications              [auth]
  *   PATCH  /notifications/:id/read
  *   POST   /notifications/read-all
- *   POST   /demo/seed-for-user
  *   GET    /stats
  *   POST   /ai/improve-description     (actor required)
  *   POST   /ai/suggest-reviewers       (actor required)
@@ -49,7 +48,6 @@ router.use('/users', userRoutes);
 router.use('/projects', projectRoutes);
 router.use('/feedback', feedbackRoutes);
 router.use('/notifications', notificationRoutes);
-router.use('/demo', demoRoutes);
 router.use('/stats', statsRoutes);
 router.use('/ai', aiRoutes);
 

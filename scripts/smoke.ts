@@ -15,6 +15,8 @@
  * against a server that already has data. It does write to that server's data.
  */
 
+import { createSeedData } from '../server/db/seed';
+
 const BASE_URL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const RUN_ID = Date.now().toString(36);
 const PASSWORD = `smoke-${RUN_ID}-pw`;
@@ -535,22 +537,160 @@ async function featureFlow(mode: Mode, creator: Who, reviewer: Who) {
       .every((n: Json) => n.read === true)
   );
 
-  section(`${tag} Demo`);
-  const demo = await call(
-    'seed demo projects for user',
+  section(`${tag} Delete project`);
+  // What the reviewer can see; in legacy mode /api/state has everything.
+  const stateFor = (who: Who) => (mode === 'token' ? { token: who.token } : {});
+  const reviewerPoints = (state: Json) =>
+    (state.feedback || [])
+      .filter((f: Json) => f.reviewerId === reviewer.id && !f.hidden)
+      .reduce((sum: number, f: Json) => sum + (f.mark === 'improved' ? 2 : f.mark === 'helpful' ? 1 : 0), 0);
+
+  const { project: doomed } = await call(
+    'create a project to delete',
     'POST',
-    '/api/demo/seed-for-user',
-    as(mode, creator, 'userId'),
+    '/api/projects',
+    as(mode, creator, 'authorId', {
+      title: `Smoke Delete ${RUN_ID}`,
+      craft: 'UI/UX',
+      description: 'To be deleted',
+      pinnedQuestion: 'q',
+    }),
     201,
-    ['projects', 'feedback']
+    ['project']
+  );
+  const { feedback: doomedFb } = await call(
+    'review the project to delete',
+    'POST',
+    `/api/projects/${doomed?.id}/feedback`,
+    as(mode, reviewer, 'reviewerId', { body: 'Review that earns points', nextStep: 'Keep going' }),
+    201,
+    ['feedback']
+  );
+  await call(
+    'mark that review improved',
+    'PATCH',
+    `/api/feedback/${doomedFb?.id}/mark`,
+    as(mode, creator, 'actorId', { mark: 'improved' }),
+    200,
+    ['feedback', 'unlockedAchievements']
+  );
+  const beforeDelete = await call('state before delete', 'GET', '/api/state', stateFor(creator), 200, STATE_KEYS);
+  const doomedNotif = (beforeDelete.notifications || []).find(
+    (n: Json) => n.recipientId === creator.id && n.projectId === doomed?.id
+  );
+  check('creator has a notification about the project', Boolean(doomedNotif));
+  const reviewerState0 = await call('reviewer state before delete', 'GET', '/api/state', stateFor(reviewer), 200, STATE_KEYS);
+  const pointsBefore = reviewerPoints(reviewerState0);
+
+  await call(
+    'delete someone else’s project',
+    'DELETE',
+    `/api/projects/${doomed?.id}`,
+    as(mode, reviewer, 'actorId'),
+    403,
+    ERROR
+  );
+  await call('delete the project', 'DELETE', `/api/projects/${doomed?.id}`, as(mode, creator, 'actorId'), 200, ['ok']);
+  await call('delete it again', 'DELETE', `/api/projects/${doomed?.id}`, as(mode, creator, 'actorId'), 404, ERROR);
+  await call('delete an unknown project', 'DELETE', '/api/projects/proj-does-not-exist', as(mode, creator, 'actorId'), 404, ERROR);
+
+  await call(
+    'feedback on a deleted project',
+    'POST',
+    `/api/projects/${doomed?.id}/feedback`,
+    as(mode, reviewer, 'reviewerId', { body: 'too late' }),
+    404,
+    ERROR
+  );
+  await call(
+    'update on a deleted project',
+    'POST',
+    `/api/projects/${doomed?.id}/updates`,
+    as(mode, creator, 'authorId', { note: 'too late' }),
+    404,
+    ERROR
+  );
+  await call(
+    'edit a deleted project',
+    'PATCH',
+    `/api/projects/${doomed?.id}`,
+    as(mode, creator, 'actorId', { description: 'too late' }),
+    404,
+    ERROR
+  );
+  await call(
+    'mark feedback on a deleted project',
+    'PATCH',
+    `/api/feedback/${doomedFb?.id}/mark`,
+    as(mode, creator, 'actorId', { mark: 'helpful' }),
+    404,
+    ERROR
+  );
+  await call(
+    'hide feedback on a deleted project',
+    'PATCH',
+    `/api/feedback/${doomedFb?.id}/hide`,
+    as(mode, creator, 'actorId', { hidden: true }),
+    404,
+    ERROR
+  );
+  await call(
+    'report feedback on a deleted project',
+    'POST',
+    `/api/feedback/${doomedFb?.id}/report`,
+    as(mode, creator, 'reporterId', { reason: 'x' }),
+    404,
+    ERROR
+  );
+  await call(
+    'read a notification about a deleted project',
+    'PATCH',
+    `/api/notifications/${doomedNotif?.id}/read`,
+    as(mode, creator, 'userId'),
+    404,
+    ERROR
+  );
+
+  const afterDelete = await call('state after delete', 'GET', '/api/state', stateFor(creator), 200, STATE_KEYS);
+  check(
+    'deleted project is gone from state, even for its creator',
+    !(afterDelete.projects || []).some((p: Json) => p.id === doomed?.id)
   );
   check(
-    'demo returns projects and feedback',
-    Array.isArray(demo.projects) && demo.projects.length > 0 && Array.isArray(demo.feedback)
+    'notifications about it are gone',
+    !(afterDelete.notifications || []).some((n: Json) => n.projectId === doomed?.id)
   );
+  const kept = (afterDelete.feedback || []).find((f: Json) => f.id === doomedFb?.id);
   check(
-    'demo feedback is checked by team',
-    Array.isArray(demo.feedback) && demo.feedback.every((f: Json) => f.checkedByTeam === true)
+    'its feedback stays, flagged and stripped',
+    kept?.projectDeleted === true &&
+      kept?.body === '' &&
+      kept?.nextStep === undefined &&
+      kept?.mark === 'improved' &&
+      kept?.projectAuthorId === creator.id &&
+      Array.isArray(kept?.reports) &&
+      kept.reports.length === 0,
+    JSON.stringify(kept)
+  );
+  if (mode === 'token') {
+    const { notifications: listed } = await call(
+      'GET /api/notifications after delete',
+      'GET',
+      '/api/notifications',
+      { token: creator.token },
+      200,
+      ['notifications']
+    );
+    check(
+      'GET /api/notifications leaves it out too',
+      !(listed || []).some((n: Json) => n.projectId === doomed?.id)
+    );
+  }
+  const reviewerState1 = await call('reviewer state after delete', 'GET', '/api/state', stateFor(reviewer), 200, STATE_KEYS);
+  check(
+    'reviewer keeps their points',
+    reviewerPoints(reviewerState1) === pointsBefore,
+    `${pointsBefore} → ${reviewerPoints(reviewerState1)}`
   );
 }
 
@@ -739,25 +879,26 @@ async function statsChecks(creator: Who, reviewer: Who) {
   const s5 = await getStats('stats after a linked update');
   expectDelta('a linked update closes the loop', s4, s5, { loopsClosed: 1 });
 
-  const demo = await call('seed demo data', 'POST', '/api/demo/seed-for-user', { token: creator.token, body: {} }, 201, [
-    'projects',
-    'feedback',
-  ]);
-  const s6 = await getStats('stats after demo seeding');
-  expectDelta('demo projects and feedback are not counted', s5, s6, {});
-  check('demo seeding leaves pilotFeedbackOnSeeded alone', s6.pilotFeedbackOnSeeded === s5.pilotFeedbackOnSeeded);
-
-  // A real review on a seeded (demo) project counts only as pilot feedback.
-  const demoProjectId = demo.projects?.[0]?.id;
-  await leave(demoProjectId, reviewer, 'pilot review');
-  await leave(demoProjectId, creator, 'author reply on demo');
-  const s7 = await getStats('stats after a review on a seeded project');
-  expectDelta('feedback on seeded projects is not in the main counts', s6, s7, {});
+  // A real review on a seeded project (from the main seed) counts only as pilot feedback.
+  const seededProjectId = createSeedData().projects[0].id;
+  const state = await call('state for the seeded project', 'GET', '/api/state', {}, 200, STATE_KEYS);
   check(
-    'pilotFeedbackOnSeeded counts the real review, not the author’s reply',
-    s7.pilotFeedbackOnSeeded === s6.pilotFeedbackOnSeeded + 1,
-    `${s6.pilotFeedbackOnSeeded} → ${s7.pilotFeedbackOnSeeded}`
+    `seeded project ${seededProjectId} is present (run db:reset first if not)`,
+    (state.projects || []).some((p: Json) => p.id === seededProjectId)
   );
+  await leave(seededProjectId, reviewer, 'pilot review');
+  const s6 = await getStats('stats after a review on a seeded project');
+  expectDelta('feedback on seeded projects is not in the main counts', s5, s6, {});
+  check(
+    'pilotFeedbackOnSeeded counts the real review',
+    s6.pilotFeedbackOnSeeded === s5.pilotFeedbackOnSeeded + 1,
+    `${s5.pilotFeedbackOnSeeded} → ${s6.pilotFeedbackOnSeeded}`
+  );
+
+  // Deleting a project doesn't undo real activity: its marks and closed loop still count.
+  await call('delete stats project A', 'DELETE', `/api/projects/${p1.id}`, { token: creator.token }, 200, ['ok']);
+  const s7 = await getStats('stats after deleting a project');
+  expectDelta('a deleted project still counts in stats', s6, s7, {});
 }
 
 // ------------------------------------------------------------------ main
@@ -850,6 +991,14 @@ async function main() {
           pinnedQuestion: 'q',
         },
       },
+      401,
+      ERROR
+    );
+    await call(
+      'delete project without a token',
+      'DELETE',
+      '/api/projects/proj-does-not-exist',
+      { body: { actorId: creator.id } },
       401,
       ERROR
     );

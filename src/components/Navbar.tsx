@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Menu, Plus, X } from 'lucide-react';
-import { Notification, User } from '../types';
+import { Notification, NotificationType, User } from '../types';
+import type { AuthTab } from './Modals';
 import { formatShortDate } from '../utils/reputation';
 
 export type AppView =
@@ -9,6 +10,15 @@ export type AppView =
   | { name: 'profile'; userId: string }
   | { name: 'settings' };
 
+/** A short label per notification type, shown above the message. */
+const NOTIFICATION_LABELS: Record<NotificationType, { text: string; className: string }> = {
+  tagged: { text: 'Review request', className: 'text-[#4338CA] bg-[#EEF2FF]' },
+  mention: { text: 'Mention', className: 'text-[#4338CA] bg-[#EEF2FF]' },
+  achievement: { text: 'Achievement', className: 'text-[#B45309] bg-[#FEF3C7]' },
+  feedback_received: { text: 'New feedback', className: 'text-[#374151] bg-[#F3F4F6]' },
+  feedback_marked: { text: 'Feedback marked', className: 'text-[#047857] bg-[#D1FAE5]' },
+};
+
 interface NavbarProps {
   currentUser: User | null;
   users: User[];
@@ -16,7 +26,7 @@ interface NavbarProps {
   view: AppView;
   onNavigate: (view: AppView) => void;
   onOpenPostModal: () => void;
-  onOpenAuthModal: (initialTab?: 'switch' | 'create') => void;
+  onOpenAuthModal: (initialTab?: AuthTab) => void;
   onOpenHowItWorks: () => void;
   onMarkNotificationRead: (notificationId: string) => void;
   onMarkAllNotificationsRead: () => void;
@@ -221,13 +231,14 @@ export function Navbar({
                           All caught up
                         </p>
                         <p className="text-xs text-[#6B7280] mt-1">
-                          Alerts appear when creators tag you or reviewers @mention you.
+                          Alerts appear when someone reviews your work, marks your feedback, tags you, or @mentions you.
                         </p>
                       </div>
                     ) : (
                       <div className="max-h-80 overflow-y-auto divide-y divide-[#E5E7EB]">
                         {notifications.map((notif) => {
                           const actor = userMap.get(notif.actorId);
+                          const label = NOTIFICATION_LABELS[notif.type];
                           return (
                             <button
                               key={notif.id}
@@ -262,6 +273,13 @@ export function Navbar({
                                 <span className="w-8 h-8 rounded-full bg-[#F3F4F6] shrink-0 mt-0.5" />
                               )}
                               <div className="min-w-0 flex-1">
+                                {label && (
+                                  <span
+                                    className={`inline-block mb-1 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${label.className}`}
+                                  >
+                                    {label.text}
+                                  </span>
+                                )}
                                 <p className="text-xs sm:text-[13px] text-[#111827] leading-snug break-words">
                                   {notif.message}
                                 </p>
@@ -298,7 +316,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() =>
-                  handleNavAction(() => onOpenAuthModal('switch'))
+                  handleNavAction(() => onOpenAuthModal('login'))
                 }
                 className="hidden sm:inline-flex items-center px-2.5 py-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -307,7 +325,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() =>
-                  handleNavAction(() => onOpenAuthModal('create'))
+                  handleNavAction(() => onOpenAuthModal('signup'))
                 }
                 className="inline-flex items-center px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4F46E5]"
               >
@@ -388,7 +406,7 @@ export function Navbar({
           ) : (
             <button
               type="button"
-              onClick={() => handleNavAction(() => onOpenAuthModal('switch'))}
+              onClick={() => handleNavAction(() => onOpenAuthModal('login'))}
               className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer"
             >
               Log In

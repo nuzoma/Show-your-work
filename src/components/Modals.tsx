@@ -16,16 +16,19 @@ import {
   computeReviewerAchievements,
   computeReviewerSummary,
 } from '../utils/reputation';
+import { api } from '../api';
 import { CraftTag, LevelBadge } from './CraftTag';
 
+export type AuthTab = 'login' | 'signup';
+
 interface AuthModalProps {
-  users: User[];
   currentUser: User | null;
-  initialTab?: 'switch' | 'create';
-  onSelectUser: (user: User) => void;
-  onCreateUser: (payload: {
+  initialTab?: AuthTab;
+  onLogin: (payload: { email: string; password: string }) => Promise<void>;
+  onSignup: (payload: {
     name: string;
-    email?: string;
+    email: string;
+    password: string;
     role: string;
     bio: string;
     primaryCraft: Craft;
@@ -34,40 +37,68 @@ interface AuthModalProps {
   onClose: () => void;
 }
 
+const MIN_PASSWORD_LENGTH = 8;
+
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]';
+
 export function AuthModal({
-  users,
   currentUser,
-  initialTab = 'switch',
-  onSelectUser,
-  onCreateUser,
+  initialTab = 'login',
+  onLogin,
+  onSignup,
   onSignOut,
   onClose,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<'switch' | 'create'>(initialTab);
+  const [tab, setTab] = useState<AuthTab>(initialTab);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState('');
   const [primaryCraft, setPrimaryCraft] = useState<Craft>('UI/UX');
   const [bio, setBio] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  async function handleCreate(e: React.FormEvent) {
+  function switchTab(next: AuthTab) {
+    setTab(next);
+    setError('');
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) {
+    const cleanEmail = email.trim();
+    if (tab === 'signup' && !name.trim()) {
       setError('Please enter your name.');
+      return;
+    }
+    if (!cleanEmail) {
+      setError('Please enter your email.');
+      return;
+    }
+    if (tab === 'signup' && password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
       return;
     }
     setSubmitting(true);
     setError('');
     try {
-      await onCreateUser({
-        name,
-        email: email.trim() || undefined,
-        role,
-        bio,
-        primaryCraft,
-      });
+      if (tab === 'login') {
+        await onLogin({ email: cleanEmail, password });
+      } else {
+        await onSignup({
+          name: name.trim(),
+          email: cleanEmail,
+          password,
+          role,
+          bio,
+          primaryCraft,
+        });
+      }
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -90,7 +121,11 @@ export function AuthModal({
               id="auth-modal-title"
               className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
             >
-              {currentUser ? 'Account & Demo Personas' : 'Sign in to Show Your Work'}
+              {currentUser
+                ? 'Your account'
+                : tab === 'login'
+                ? 'Log in to Show Your Work'
+                : 'Create your account'}
             </h2>
             <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
               Sign in to post projects, leave structured critique, or mark helpful feedback.
@@ -107,218 +142,205 @@ export function AuthModal({
         </div>
 
         <div className="p-4 sm:p-6 overflow-y-auto flex-1">
-          <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl mb-5">
-            <button
-              type="button"
-              onClick={() => setTab('switch')}
-              className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                tab === 'switch'
-                  ? 'bg-white text-[#111827] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Quick Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('create')}
-              className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                tab === 'create'
-                  ? 'bg-white text-[#111827] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Create New Profile
-            </button>
-          </div>
-
-          {tab === 'switch' ? (
-            <div className="space-y-2.5">
-              {users.map((user) => {
-                const isActive = currentUser?.id === user.id;
-                return (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectUser(user);
-                      onClose();
-                    }}
-                    className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                      isActive
-                        ? 'border-[#4F46E5] bg-[#EEF2FF]/60'
-                        : 'border-[#E5E7EB] hover:border-[#D1D5DB] hover:bg-[#F8F9FA]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0"
-                        style={{
-                          backgroundColor: user.avatarBg,
-                          color: user.avatarText,
-                        }}
-                      >
-                        {user.avatarInitials}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-[#111827] text-sm truncate">
-                            {user.name}
-                          </span>
-                          {isActive && (
-                            <CheckCircle2
-                              className="w-4 h-4 text-[#4F46E5] shrink-0"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </div>
-                        <p className="text-xs text-[#6B7280] truncate">
-                          {user.role} · {user.primaryCraft}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold shrink-0 ${
-                        isActive ? 'text-[#4F46E5]' : 'text-[#6B7280]'
-                      }`}
-                    >
-                      {isActive ? 'Active' : 'Use'}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {currentUser && (
-                <div className="pt-3 border-t border-[#E5E7EB] flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSignOut();
-                      onClose();
-                    }}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#EF4444] hover:bg-[#FEE2E2]/60 px-3 py-1.5 rounded-lg cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="auth-name"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Full Name
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Jordan Park"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="auth-email"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Email (for achievements)
-                  </label>
-                  <input
-                    id="auth-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="auth-role"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Role
-                  </label>
-                  <input
-                    id="auth-role"
-                    type="text"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    placeholder="e.g., Product Designer"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="auth-craft"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Primary Craft
-                  </label>
-                  <select
-                    id="auth-craft"
-                    value={primaryCraft}
-                    onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  >
-                    {CRAFTS.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="auth-bio"
-                  className="block text-sm font-medium text-[#111827] mb-1"
+          {currentUser ? (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl border border-[#4F46E5] bg-[#EEF2FF]/60 flex items-center gap-3">
+                <span
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0"
+                  style={{
+                    backgroundColor: currentUser.avatarBg,
+                    color: currentUser.avatarText,
+                  }}
                 >
-                  Short Bio
-                </label>
-                <textarea
-                  id="auth-bio"
-                  rows={2}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="What do you design, write, or build?"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
-                />
+                  {currentUser.avatarInitials}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#111827] text-sm truncate">
+                      {currentUser.name}
+                    </span>
+                    <CheckCircle2 className="w-4 h-4 text-[#4F46E5] shrink-0" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs text-[#6B7280] truncate">
+                    {currentUser.email || `${currentUser.role} · ${currentUser.primaryCraft}`}
+                  </p>
+                </div>
               </div>
-
-              {error && <p className="text-sm text-[#EF4444]">{error}</p>}
-
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                  onClick={() => {
+                    onSignOut();
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#EF4444] hover:bg-[#FEE2E2]/60 px-3 py-1.5 rounded-lg cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
-                >
-                  {submitting ? 'Creating...' : 'Continue'}
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out</span>
                 </button>
               </div>
-            </form>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl mb-5">
+                {(['login', 'signup'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => switchTab(t)}
+                    className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      tab === t
+                        ? 'bg-white text-[#111827] shadow-xs'
+                        : 'text-[#6B7280] hover:text-[#111827]'
+                    }`}
+                  >
+                    {t === 'login' ? 'Log In' : 'Sign Up'}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                {tab === 'signup' && (
+                  <div>
+                    <label htmlFor="auth-name" className="block text-sm font-medium text-[#111827] mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      id="auth-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g., Jordan Park"
+                      autoComplete="name"
+                      className={INPUT_CLASS}
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="auth-email" className="block text-sm font-medium text-[#111827] mb-1">
+                      Email
+                    </label>
+                    <input
+                      id="auth-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@domain.com"
+                      autoComplete="email"
+                      className={INPUT_CLASS}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="auth-password" className="block text-sm font-medium text-[#111827] mb-1">
+                      Password
+                    </label>
+                    <input
+                      id="auth-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={tab === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : ''}
+                      autoComplete={tab === 'signup' ? 'new-password' : 'current-password'}
+                      className={INPUT_CLASS}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {tab === 'signup' && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="auth-role" className="block text-sm font-medium text-[#111827] mb-1">
+                          Role
+                        </label>
+                        <input
+                          id="auth-role"
+                          type="text"
+                          value={role}
+                          onChange={(e) => setRole(e.target.value)}
+                          placeholder="e.g., Product Designer"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="auth-craft" className="block text-sm font-medium text-[#111827] mb-1">
+                          Primary Craft
+                        </label>
+                        <select
+                          id="auth-craft"
+                          value={primaryCraft}
+                          onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
+                          className={`${INPUT_CLASS} bg-white`}
+                        >
+                          {CRAFTS.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="auth-bio" className="block text-sm font-medium text-[#111827] mb-1">
+                        Short Bio
+                      </label>
+                      <textarea
+                        id="auth-bio"
+                        rows={2}
+                        value={bio}
+                        onChange={(e) => setBio(e.target.value)}
+                        placeholder="What do you design, write, or build?"
+                        className={`${INPUT_CLASS} resize-none`}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {error && (
+                  <p role="alert" className="text-sm text-[#EF4444]">
+                    {error}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => switchTab(tab === 'login' ? 'signup' : 'login')}
+                    className="text-xs sm:text-sm font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                  >
+                    {tab === 'login' ? 'New here? Sign up' : 'Have an account? Log in'}
+                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+                    >
+                      {submitting
+                        ? tab === 'login'
+                          ? 'Logging in...'
+                          : 'Creating...'
+                        : tab === 'login'
+                        ? 'Log In'
+                        : 'Create Account'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </>
           )}
         </div>
       </div>
@@ -554,20 +576,10 @@ export function PostProjectModal({
     setImprovingDesc(true);
     setDescAiError('');
     try {
-      const res = await fetch('/api/ai/improve-description', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          craft,
-          description,
-          pinnedQuestion,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not generate suggestions.');
-      }
+      const data = await api<{ improvedDescription: string; tips?: string[] }>(
+        '/api/ai/improve-description',
+        { body: { title, craft, description, pinnedQuestion } }
+      );
       setDescSuggestion({
         improvedDescription: data.improvedDescription,
         tips: data.tips || [],
@@ -589,21 +601,10 @@ export function PostProjectModal({
     setSuggestingReviewers(true);
     setReviewerAiError('');
     try {
-      const res = await fetch('/api/ai/suggest-reviewers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          craft,
-          description,
-          pinnedQuestion,
-          excludeUserId: currentUser.id,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not suggest reviewers.');
-      }
+      const data = await api<{ suggestions?: ReviewerSuggestion[] }>(
+        '/api/ai/suggest-reviewers',
+        { body: { title, craft, description, pinnedQuestion } }
+      );
       setReviewerSuggestions(data.suggestions || []);
     } catch (err) {
       setReviewerAiError(

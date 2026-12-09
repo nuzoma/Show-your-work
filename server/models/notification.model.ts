@@ -1,40 +1,43 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, isNull, SQL } from 'drizzle-orm';
 import type { Notification } from '../../src/types';
 import { db, Executor } from '../db/client';
 import { notificationToRow, toNotification } from '../db/mappers';
-import { notifications } from '../db/schema';
+import { notifications, projects } from '../db/schema';
 
 export type { Notification, NotificationType } from '../../src/types';
+
+/**
+ * Notifications whose project still exists (not soft-deleted), newest first.
+ * Notifications about a deleted project are never returned.
+ */
+function selectLive(exec: Executor, where?: SQL) {
+  return exec
+    .select(getTableColumns(notifications))
+    .from(notifications)
+    .innerJoin(projects, eq(notifications.projectId, projects.id))
+    .where(where ? and(where, isNull(projects.deletedAt)) : isNull(projects.deletedAt))
+    .orderBy(desc(notifications.createdAt), asc(notifications.id));
+}
 
 /** Data access for the `notifications` table. Lists are newest first. */
 export const NotificationModel = {
   async all(exec: Executor = db): Promise<Notification[]> {
-    const rows = await exec
-      .select()
-      .from(notifications)
-      .orderBy(desc(notifications.createdAt), asc(notifications.id));
+    const rows = await selectLive(exec);
     return rows.map(toNotification);
   },
 
   async forRecipient(recipientId: string, exec: Executor = db): Promise<Notification[]> {
-    const rows = await exec
-      .select()
-      .from(notifications)
-      .where(eq(notifications.recipientId, recipientId))
-      .orderBy(desc(notifications.createdAt), asc(notifications.id));
+    const rows = await selectLive(exec, eq(notifications.recipientId, recipientId));
     return rows.map(toNotification);
   },
 
+  /** Undefined for an unknown id or a notification about a deleted project. */
   async findById(
     id: string | undefined,
     exec: Executor = db
   ): Promise<Notification | undefined> {
     if (!id) return undefined;
-    const [row] = await exec
-      .select()
-      .from(notifications)
-      .where(eq(notifications.id, id))
-      .limit(1);
+    const [row] = await selectLive(exec, eq(notifications.id, id)).limit(1);
     return row ? toNotification(row) : undefined;
   },
 

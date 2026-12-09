@@ -142,6 +142,21 @@ export async function tagReviewers(
   });
 }
 
+/**
+ * Soft-deletes the project (creator only). It disappears everywhere; feedback
+ * on it stays so reviewers keep their points. Deleting twice is a 404.
+ */
+export async function deleteProject(id: string, actorId: string | undefined): Promise<void> {
+  const project = await findProjectOr404(id);
+  if (project.authorId !== actorId) {
+    throw new HttpError(403, 'Only the project creator can delete this project.');
+  }
+  // Guarded on deleted_at, so a concurrent second delete still gets a 404.
+  if (!(await ProjectModel.softDelete(id))) {
+    throw new HttpError(404, 'Project not found.');
+  }
+}
+
 /** Adds a revision note to a project's update history (newest first). */
 export async function addProjectUpdate(id: string, input: AddUpdateInput): Promise<Project> {
   const project = await findProjectOr404(id);

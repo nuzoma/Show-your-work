@@ -82,6 +82,14 @@ export interface Feedback {
   reports: FeedbackReport[];
   /** Seeded feedback reviewed by the team; present only when true. */
   checkedByTeam?: boolean;
+  /**
+   * The project was deleted. Only in /api/state: body, next step, pin,
+   * mentions and reports are stripped, and the project itself is not sent.
+   * The feedback is kept so reviewers keep the reputation it earned.
+   */
+  projectDeleted?: true;
+  /** The deleted project's creator, so reputation can still count unique creators. */
+  projectAuthorId?: string;
   createdAt: string;
 }
 

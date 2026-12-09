@@ -34,7 +34,7 @@ Goal: prove the current app works and capture its behaviour, so later phases can
    - leave feedback as another user, mark it `helpful`, then `improved`, then `null`; hide it; report it twice (the second report is ignored)
    - error cases: the creator marking their own comment (400), a non-creator marking (403), missing title (400), unknown project (404)
    - notifications: read one, read all
-   - `POST /api/demo/seed-for-user`
+   - `POST /api/demo/seed-for-user` (removed later, in Phase 4.2)
    - **skip the two `/api/ai/*` endpoints** (they need a key)
 3. Create `scripts/snapshot-state.ts`. It resets to fresh seed data, calls `GET /api/state`, and writes `scripts/baseline-state.json`.
 4. Add scripts to `package.json`: `"smoke": "tsx scripts/smoke.ts"` and `"snapshot": "tsx scripts/snapshot-state.ts"`.
@@ -77,7 +77,7 @@ Then run `bun run db:generate` and `bun run db:migrate`. Commit the generated `d
 - Export `checkDb()`, which runs `select 1`. Call it on startup in `server/index.ts` and exit with a clear message if the database is unreachable.
 
 ### 1.4 Seeding
-- Keep `createSeedData()` and `createDemoProjectsForUser()` in `server/db/seed.ts` as pure data builders.
+- Keep `createSeedData()` and `createDemoProjectsForUser()` in `server/db/seed.ts` as pure data builders. (`createDemoProjectsForUser()` was removed in Phase 4.2.)
 - New `server/db/seed-db.ts`: inserts seed data in **one transaction** and skips if users already exist. With `--reset`, it truncates all tables first (refuse `--reset` when `NODE_ENV=production`).
 - Mark every seeded feedback row `checked_by_team = true` (PRD §11).
 
@@ -169,6 +169,22 @@ Goal: users sign in with email and password, and the server decides who is actin
 7. Then set `ALLOW_LEGACY_ACTOR_ID=false` everywhere and confirm the whole app works.
 
 **Checks:** lint and `bun run build` pass. Manual run-through: sign up, post a project, a second user leaves feedback, the creator gets a notification, marks it, and the reviewer gets a notification and sees the points on their profile.
+
+### 4.1 Project deletion (soft delete; added during Phase 4)
+
+1. Migration: `deleted_at` (nullable timestamptz) on `projects`.
+2. `DELETE /api/projects/:id`: creator only (403 otherwise); sets `deleted_at`. Deleting twice returns 404.
+3. Deleted projects disappear for everyone, including the creator: they are left out of `/api/state` and every project lookup. Feedback on them, notifications pointing to them, posting an update to them, and marking feedback on them all return 404.
+4. Reviewers keep their points: reputation still counts marks on deleted projects. `/api/state` still sends that feedback, with the project content stripped (no body, next step, pin, mentions or reports) and `projectDeleted: true`. It also carries `projectAuthorId`, so the level rule (marks from 2 different creators) still counts the deleted project's creator. The profile timeline shows "Review on a deleted project", with no link.
+5. Stats keep counting deleted projects, since the activity was real.
+6. Frontend: a **Delete project** button in the creator controls, with a confirm dialog: "This removes the project for everyone. Reviewers keep the points they earned from it." After deleting, go back to the feed and show a toast.
+
+### 4.2 Remove sample projects (added during Phase 4)
+
+1. Remove the "add sample projects" option from the frontend (My Projects empty state). Replace it with a short prompt to post your first project.
+2. Remove `POST /api/demo/seed-for-user` and its controller, service and route, plus `createDemoProjectsForUser` in `server/db/seed.ts`. Keep the main seed. Keep `is_seeded` and the stats rules.
+
+**Checks:** lint, build and smoke pass. Smoke covers the delete flow (403 for a non-creator, 404 on a second delete, 404s on every write after delete, the stripped feedback in `/api/state`, points kept, stats unchanged).
 
 ---
 

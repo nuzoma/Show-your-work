@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, LogOut, Users } from 'lucide-react';
+import { ArrowLeft, Check, LogOut } from 'lucide-react';
 import { CRAFTS, Craft, Feedback, Project, User } from '../types';
 
 const AVATAR_SWATCHES = [
@@ -26,7 +26,6 @@ interface SettingsViewProps {
     avatarText: string;
   }) => Promise<void>;
   onUnhideFeedback: (feedbackId: string) => Promise<void>;
-  onOpenAuthModal: () => void;
   onSignOut: () => void;
   onBack: () => void;
   onOpenProject: (projectId: string) => void;
@@ -39,7 +38,6 @@ export function SettingsView({
   users,
   onSaveProfile,
   onUnhideFeedback,
-  onOpenAuthModal,
   onSignOut,
   onBack,
   onOpenProject,
@@ -363,19 +361,12 @@ export function SettingsView({
             Account Session
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
-            Signed in as <strong className="text-[#111827]">{currentUser.name}</strong>. Switch personas to test creator vs. reviewer flows, or sign out to view the public visitor mode.
+            Signed in as <strong className="text-[#111827]">{currentUser.name}</strong>
+            {currentUser.email && <> ({currentUser.email})</>}. Sign out to browse as a visitor.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenAuthModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#111827] bg-[#F8F9FA] border border-[#E5E7EB] hover:bg-[#E5E7EB]/60 rounded-full cursor-pointer whitespace-nowrap"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Switch Account</span>
-          </button>
           <button
             type="button"
             onClick={onSignOut}

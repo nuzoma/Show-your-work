@@ -5,6 +5,7 @@ import {
   AddUpdateInput,
   createProject,
   CreateProjectInput,
+  deleteProject,
   tagReviewers,
   updateProjectDescription,
 } from '../services/project.service';
@@ -26,6 +27,13 @@ export async function patchProject(req: Request, res: Response) {
     description
   );
   res.json({ project });
+}
+
+/** Creator only; the project is soft-deleted. */
+export async function deleteProjectById(req: Request, res: Response) {
+  const { actorId } = (req.body ?? {}) as { actorId?: string };
+  await deleteProject(req.params.id, actorIdFrom(req, actorId));
+  res.json({ ok: true });
 }
 
 export async function postTagReviewers(req: Request, res: Response) {

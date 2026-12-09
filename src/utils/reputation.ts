@@ -78,10 +78,11 @@ export function computeReviewerSummary(
     const creatorIds = new Set<string>();
 
     for (const item of craftFeedback) {
-      const project = projectMap.get(item.projectId);
-      if (project) {
-        creatorIds.add(project.authorId);
-        allCreatorIds.add(project.authorId);
+      // Feedback on a deleted project carries its creator, since the project isn't sent.
+      const creatorId = projectMap.get(item.projectId)?.authorId ?? item.projectAuthorId;
+      if (creatorId) {
+        creatorIds.add(creatorId);
+        allCreatorIds.add(creatorId);
       }
       if (item.mark === 'helpful') {
         points += 1;

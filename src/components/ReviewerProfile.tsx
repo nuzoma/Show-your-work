@@ -122,6 +122,15 @@ export function ReviewerProfile({
     [projects]
   );
 
+  /** Points that come from team-checked (seeded) feedback, counted the same way as totalPoints. */
+  const seededPoints = useMemo(
+    () =>
+      feedback
+        .filter((f) => f.reviewerId === user.id && !f.hidden && f.checkedByTeam)
+        .reduce((sum, f) => sum + (f.mark === 'improved' ? 2 : f.mark === 'helpful' ? 1 : 0), 0),
+    [feedback, user.id]
+  );
+
   const markedReviews = useMemo(() => {
     return feedback
       .filter(
@@ -141,7 +150,8 @@ export function ReviewerProfile({
   const userComments = useMemo(() => {
     return feedback
       .filter(
-        (f) => f.reviewerId === user.id && !f.hidden && f.mark === null
+        // Unmarked comments on a deleted project earned nothing and have no content left.
+        (f) => f.reviewerId === user.id && !f.hidden && f.mark === null && !f.projectDeleted
       )
       .sort(
         (a, b) =>
@@ -230,6 +240,14 @@ export function ReviewerProfile({
               <div className="mt-0.5 text-xl sm:text-2xl font-bold text-[#111827] font-mono tabular-nums">
                 {summary.totalPoints}
               </div>
+              {seededPoints > 0 && (
+                <div
+                  className="mt-0.5 text-[11px] text-[#6B7280]"
+                  title="Points from demo feedback written and checked by the Show Your Work team"
+                >
+                  {seededPoints === summary.totalPoints ? 'All' : seededPoints} checked by team
+                </div>
+              )}
             </div>
             <div>
               <div className="text-xs font-medium text-[#6B7280]">Marked Helpful</div>
@@ -387,7 +405,7 @@ export function ReviewerProfile({
                 <div className="divide-y divide-[#F3F4F6]">
                   {markedReviews.map((item) => {
                     const project = projectMap.get(item.projectId);
-                    if (!project) return null;
+                    if (!project && !item.projectDeleted) return null;
                     const isImproved = item.mark === 'improved';
 
                     return (
@@ -405,29 +423,42 @@ export function ReviewerProfile({
                             </strong>
                             {' · '}
                             {item.craft}
+                            {item.checkedByTeam && (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#6B7280] bg-[#F3F4F6]">
+                                Checked by team
+                              </span>
+                            )}
                           </span>
                           <span>{formatShortDate(item.markedAt || item.createdAt)}</span>
                         </div>
 
-                        <p className="text-sm text-[#111827] leading-relaxed break-words">
-                          “{item.body}”
-                        </p>
+                        {project ? (
+                          <>
+                            <p className="text-sm text-[#111827] leading-relaxed break-words">
+                              “{item.body}”
+                            </p>
 
-                        {item.nextStep && (
-                          <p className="text-xs text-[#6B7280] break-words">
-                            <span className="font-medium text-[#111827]">Next step: </span>
-                            {item.nextStep}
+                            {item.nextStep && (
+                              <p className="text-xs text-[#6B7280] break-words">
+                                <span className="font-medium text-[#111827]">Next step: </span>
+                                {item.nextStep}
+                              </p>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => onOpenProject(project.id)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
+                            >
+                              <span>{project.title}</span>
+                              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
+                          <p className="text-sm text-[#6B7280] italic">
+                            Review on a deleted project
                           </p>
                         )}
-
-                        <button
-                          type="button"
-                          onClick={() => onOpenProject(project.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:underline cursor-pointer"
-                        >
-                          <span>{project.title}</span>
-                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
                       </div>
                     );
                   })}
