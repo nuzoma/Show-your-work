@@ -223,6 +223,8 @@ Goal: users sign in with email and password, and the server decides who is actin
 5. Environment variables on Vercel: `DATABASE_URL`, `DATABASE_URL_POOLED`, `DB_POOL_MAX=1`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `APP_URL`, `SMTP_*` and `EMAIL_FROM` (optional), `BLOB_READ_WRITE_TOKEN`, `SEED_USER_PASSWORD`, `ALLOW_LEGACY_ACTOR_ID=false`.
 6. Emails are sent in the background after the response (`runInBackground` in `server/utils/background.ts`). On Vercel a function may be stopped once it has responded, so `runInBackground` must pass the work to `waitUntil` from `@vercel/functions` (add the package). Check on a preview deployment that a mark still answers in under 1 second and the achievement email arrives, and the same for a reset email.
 
+7. Deploys come from the owner's machine with the Vercel CLI, not from GitHub: `bunx vercel` for a preview, `bunx vercel --prod` for production. The whole app is one Vercel project (`vercel.json`). `.vercelignore` keeps `.env`, `.env.*`, `node_modules`, `dist`, `data` and `scripts/baseline-state.json` out of the upload; `.vercel/` (the CLI link) is in `.gitignore`. GitHub holds the code for the team.
+
 **Checks:** a preview deployment passes `bun run smoke` with `BASE_URL` set to the preview URL. Data persists across redeploys.
 
 **Done in code (on `feat/phase-5-vercel`):**
