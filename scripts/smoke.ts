@@ -212,7 +212,103 @@ async function authChecks(): Promise<{ creator: Who; reviewer: Who }> {
   await call('log out without a token', 'POST', '/api/auth/logout', {}, 401, ERROR);
   await call('original session still works', 'GET', '/api/auth/me', { token: creator.token }, 200, ['user']);
 
+  await passwordResetChecks(creatorEmail, creator);
   return { creator, reviewer };
+}
+
+/**
+ * Forgot / reset password, as far as HTTP can see it: the reset token only
+ * travels by email. Note: with SMTP configured on the server, the known-email
+ * request sends a real email to an @smoke.test address (it will bounce).
+ */
+async function passwordResetChecks(creatorEmail: string, creator: Who) {
+  section('Auth: forgot and reset password');
+  const RESET_KEYS = ['ok', 'message'];
+
+  const known = await call(
+    'forgot password for an account',
+    'POST',
+    '/api/auth/forgot-password',
+    { body: { email: creatorEmail } },
+    200,
+    RESET_KEYS
+  );
+  const unknown = await call(
+    'forgot password for an unknown email',
+    'POST',
+    '/api/auth/forgot-password',
+    { body: { email: `nobody-${RUN_ID}@smoke.test` } },
+    200,
+    RESET_KEYS
+  );
+  check('known and unknown emails get the same answer', known.message === unknown.message);
+  check('the answer does not echo the email', !JSON.stringify(known).includes(creatorEmail));
+
+  // Past the hourly limit (3) the answer is still the same; only the email stops.
+  let sameAfterLimit = true;
+  for (let i = 0; i < 3; i++) {
+    const again = await call(
+      `forgot password again (${i + 2} of 4)`,
+      'POST',
+      '/api/auth/forgot-password',
+      { body: { email: creatorEmail.toUpperCase() } },
+      200,
+      RESET_KEYS
+    );
+    sameAfterLimit &&= again.message === known.message;
+  }
+  check('the rate limit is not visible in the answer', sameAfterLimit);
+
+  await call('forgot password without an email', 'POST', '/api/auth/forgot-password', { body: {} }, 400, ERROR);
+  await call(
+    'forgot password with an invalid email',
+    'POST',
+    '/api/auth/forgot-password',
+    { body: { email: 'not-an-email' } },
+    400,
+    ERROR
+  );
+  await call(
+    'asking for a reset does not log anyone out',
+    'GET',
+    '/api/auth/me',
+    { token: creator.token },
+    200,
+    ['user']
+  );
+
+  await call(
+    'reset with an unknown token',
+    'POST',
+    '/api/auth/reset-password',
+    { body: { token: 'not-a-real-token', password: 'a-long-new-password' } },
+    400,
+    ERROR
+  );
+  await call(
+    'reset without a token',
+    'POST',
+    '/api/auth/reset-password',
+    { body: { password: 'a-long-new-password' } },
+    400,
+    ERROR
+  );
+  await call(
+    'reset with a short password',
+    'POST',
+    '/api/auth/reset-password',
+    { body: { token: 'not-a-real-token', password: 'short' } },
+    400,
+    ERROR
+  );
+  await call(
+    'old password still works after failed resets',
+    'POST',
+    '/api/auth/login',
+    { body: { email: creatorEmail, password: PASSWORD } },
+    200,
+    AUTH_KEYS
+  );
 }
 
 // ------------------------------------------------------------------ feature flow

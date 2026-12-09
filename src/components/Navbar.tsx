@@ -8,7 +8,9 @@ export type AppView =
   | { name: 'feed' }
   | { name: 'project'; projectId: string }
   | { name: 'profile'; userId: string }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  /** The page a password reset email links to. */
+  | { name: 'reset-password'; token: string };
 
 /** A short label per notification type, shown above the message. */
 const NOTIFICATION_LABELS: Record<NotificationType, { text: string; className: string }> = {

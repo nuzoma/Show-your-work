@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { api, ApiError, clearToken, getToken, onUnauthorized, setToken } from './api';
-import { AuthModal, AuthTab, HowItWorksModal, PostProjectModal } from './components/Modals';
+import { AuthEntry, AuthModal, HowItWorksModal, PostProjectModal } from './components/Modals';
 import { AppView, Navbar } from './components/Navbar';
 import { ProjectDetail } from './components/ProjectDetail';
 import { ProjectFeed } from './components/ProjectFeed';
+import { ResetPasswordView } from './components/ResetPasswordView';
 import { ReviewerProfile } from './components/ReviewerProfile';
 import { SettingsView } from './components/SettingsView';
 import { Craft, Feedback, FeedbackMark, Notification, Project, User } from './types';
@@ -23,6 +24,10 @@ function parseHashView(): AppView {
   if (hash === 'settings') {
     return { name: 'settings' };
   }
+  if (hash.startsWith('reset-password/')) {
+    const token = decodeURIComponent(hash.slice('reset-password/'.length));
+    if (token) return { name: 'reset-password', token };
+  }
   return { name: 'feed' };
 }
 
@@ -34,6 +39,8 @@ function viewToHash(view: AppView): string {
       return `#profile/${view.userId}`;
     case 'settings':
       return '#settings';
+    case 'reset-password':
+      return `#reset-password/${encodeURIComponent(view.token)}`;
     default:
       return '#feed';
   }
@@ -52,26 +59,36 @@ export default function App() {
 
   const [view, setView] = useState<AppView>(() => parseHashView());
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authModalTab, setAuthModalTab] = useState<AuthTab>('login');
+  const [authModalTab, setAuthModalTab] = useState<AuthEntry>('login');
   const [showPostModal, setShowPostModal] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
 
-  const openAuthModal = useCallback((tab: AuthTab = 'login') => {
+  const openAuthModal = useCallback((tab: AuthEntry = 'login') => {
     setAuthModalTab(tab);
     setShowAuthModal(true);
   }, []);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(
+    null
+  );
   const toastTimerRef = useRef<number | null>(null);
 
-  const showSuccessToast = useCallback((message: string) => {
-    setToastMessage(message);
+  const showToast = useCallback((message: string, tone: 'success' | 'error') => {
+    setToast({ message, tone });
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
+    // Errors stay a little longer so there's time to read them.
     toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+      setToast(null);
+    }, tone === 'error' ? 6000 : 3500);
   }, []);
+
+  const showSuccessToast = useCallback((message: string) => showToast(message, 'success'), [
+    showToast,
+  ]);
+  const showErrorToast = useCallback((message: string) => showToast(message, 'error'), [
+    showToast,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -199,12 +216,39 @@ export default function App() {
     await loadState();
   }
 
-  /** For actions that used to fail silently: errors are ignored (a 401 still opens sign-in). */
-  async function quietly(action: () => Promise<void>) {
+  async function handleForgotPassword(email: string): Promise<string> {
+    const data = await api<{ message: string }>('/api/auth/forgot-password', {
+      body: { email },
+    });
+    return data.message;
+  }
+
+  /** Sets the new password. The server ends every session, this one included. */
+  async function handleResetPassword(token: string, password: string) {
+    await api('/api/auth/reset-password', { body: { token, password } });
+    clearToken();
+    setMe(null);
+    setNotifications([]);
+    navigate({ name: 'feed' });
+    await loadState();
+    showSuccessToast('Password updated. Log in with your new password.');
+    openAuthModal('login');
+  }
+
+  /**
+   * For actions with no form to show an error in: a failure shows an error
+   * toast with the server's message. An expired session (401) shows none,
+   * because the log in modal opens instead. With `rethrow`, the error is
+   * passed on too, so the caller can keep its form open.
+   */
+  async function withErrorToast(action: () => Promise<void>, options: { rethrow?: boolean } = {}) {
     try {
       await action();
     } catch (err) {
-      console.warn(err instanceof Error ? err.message : err);
+      if (!(err instanceof ApiError && err.status === 401)) {
+        showErrorToast(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      }
+      if (options.rethrow) throw err;
     }
   }
 
@@ -228,16 +272,26 @@ export default function App() {
 
   async function handleUpdateDescription(projectId: string, description: string) {
     if (!currentUser) throw new Error('Please sign in first.');
-    await api(`/api/projects/${projectId}`, { method: 'PATCH', body: { description } });
-    await loadState();
-    showSuccessToast('Description updated');
+    await withErrorToast(
+      async () => {
+        await api(`/api/projects/${projectId}`, { method: 'PATCH', body: { description } });
+        await loadState();
+        showSuccessToast('Description updated');
+      },
+      { rethrow: true }
+    );
   }
 
   async function handleTagReviewers(projectId: string, reviewerIds: string[]) {
     if (!currentUser) throw new Error('Please sign in first.');
-    await api(`/api/projects/${projectId}/tag-reviewers`, { body: { reviewerIds } });
-    await loadState();
-    showSuccessToast('Tagged reviewers notified');
+    await withErrorToast(
+      async () => {
+        await api(`/api/projects/${projectId}/tag-reviewers`, { body: { reviewerIds } });
+        await loadState();
+        showSuccessToast('Tagged reviewers notified');
+      },
+      { rethrow: true }
+    );
   }
 
   async function handleSubmitFeedback(
@@ -266,7 +320,7 @@ export default function App() {
     if (!project || project.authorId !== currentUser.id) {
       return;
     }
-    await quietly(async () => {
+    await withErrorToast(async () => {
       await api(`/api/feedback/${feedbackId}/mark`, { method: 'PATCH', body: { mark } });
       await loadState();
       showSuccessToast(
@@ -281,7 +335,7 @@ export default function App() {
 
   async function handleToggleHide(feedbackId: string, hidden: boolean) {
     if (!currentUser) return;
-    await quietly(async () => {
+    await withErrorToast(async () => {
       await api(`/api/feedback/${feedbackId}/hide`, { method: 'PATCH', body: { hidden } });
       await loadState();
       showSuccessToast(hidden ? 'Comment hidden' : 'Comment restored');
@@ -290,10 +344,10 @@ export default function App() {
 
   async function handleReportFeedback(feedbackId: string, reason: string) {
     if (!currentUser) return;
-    await quietly(async () => {
+    await withErrorToast(async () => {
       await api(`/api/feedback/${feedbackId}/report`, { body: { reason } });
       await loadState();
-    });
+    }, { rethrow: true });
   }
 
   async function handlePostUpdate(
@@ -301,11 +355,11 @@ export default function App() {
     payload: { imageUrl: string; note: string; linkedFeedbackId?: string }
   ) {
     if (!currentUser) return;
-    await quietly(async () => {
+    await withErrorToast(async () => {
       await api(`/api/projects/${projectId}/updates`, { body: payload });
       await loadState();
       showSuccessToast('Progress update published');
-    });
+    }, { rethrow: true });
   }
 
   async function handleSaveProfile(payload: {
@@ -337,7 +391,7 @@ export default function App() {
     setNotifications((prev) =>
       prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
     );
-    await quietly(() =>
+    await withErrorToast(() =>
       api(`/api/notifications/${notificationId}/read`, { method: 'PATCH' }).then(() => {})
     );
   }
@@ -347,7 +401,7 @@ export default function App() {
     setNotifications((prev) =>
       prev.map((n) => (n.recipientId === currentUser.id ? { ...n, read: true } : n))
     );
-    await quietly(() =>
+    await withErrorToast(() =>
       api('/api/notifications/read-all', { method: 'POST' }).then(() => {})
     );
   }
@@ -450,6 +504,12 @@ export default function App() {
             }
             onOpenSettings={() => navigate({ name: 'settings' })}
           />
+        ) : view.name === 'reset-password' ? (
+          <ResetPasswordView
+            onReset={(password) => handleResetPassword(view.token, password)}
+            onRequestNewLink={() => openAuthModal('forgot')}
+            onCancel={() => navigate({ name: 'feed' })}
+          />
         ) : view.name === 'settings' && currentUser ? (
           <SettingsView
             currentUser={currentUser}
@@ -506,19 +566,25 @@ export default function App() {
         </div>
       </footer>
 
-      {toastMessage && (
+      {toast && (
         <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 bg-[#10B981] text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold"
+          role={toast.tone === 'error' ? 'alert' : 'status'}
+          aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold ${
+            toast.tone === 'error' ? 'bg-[#DC2626]' : 'bg-[#10B981]'
+          }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{toastMessage}</span>
+            {toast.tone === 'error' ? (
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span className={toast.tone === 'error' ? '' : 'truncate'}>{toast.message}</span>
           </div>
           <button
             type="button"
-            onClick={() => setToastMessage(null)}
+            onClick={() => setToast(null)}
             aria-label="Dismiss notification"
             className="ml-1 p-0.5 rounded hover:bg-white/15 cursor-pointer shrink-0"
           >
@@ -533,6 +599,7 @@ export default function App() {
           initialTab={authModalTab}
           onLogin={handleLogin}
           onSignup={handleSignup}
+          onForgotPassword={handleForgotPassword}
           onSignOut={handleSignOut}
           onClose={() => setShowAuthModal(false)}
         />

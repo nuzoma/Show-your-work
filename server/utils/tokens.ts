@@ -14,6 +14,11 @@ export function createSessionToken(): { token: string; tokenHash: string } {
   return { token, tokenHash: hashToken(token) };
 }
 
+/** A one-time password reset token: same format as a session token, only its hash is stored. */
+export function createResetToken(): { token: string; tokenHash: string } {
+  return createSessionToken();
+}
+
 /** Reads the token from an `Authorization: Bearer <token>` header. */
 export function readBearerToken(header: string | undefined): string | null {
   if (!header) return null;

@@ -57,6 +57,11 @@ export const ALLOW_LEGACY_ACTOR_ID = process.env.ALLOW_LEGACY_ACTOR_ID?.trim() =
 /** How long a sign-in session lasts. */
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** How long a password reset link works. */
+export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+/** At most this many reset links per account per hour; extra requests send nothing. */
+export const PASSWORD_RESET_MAX_PER_HOUR = 3;
+
 export const MIN_PASSWORD_LENGTH = 8;
 /** Upper bound so a huge password can't be used to make hashing slow. */
 export const MAX_PASSWORD_LENGTH = 200;

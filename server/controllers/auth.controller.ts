@@ -1,6 +1,15 @@
 import type { Request, Response } from 'express';
 import { ALLOW_LEGACY_ACTOR_ID } from '../config/env';
-import { LoginInput, login, logout, signup, SignupInput } from '../services/auth.service';
+import {
+  LoginInput,
+  login,
+  logout,
+  requestPasswordReset,
+  RESET_REQUESTED_MESSAGE,
+  resetPassword,
+  signup,
+  SignupInput,
+} from '../services/auth.service';
 import { RegisterInput, registerUser } from '../services/user.service';
 import { HttpError } from '../utils/HttpError';
 
@@ -17,6 +26,18 @@ export async function postLogin(req: Request, res: Response) {
 /** Ends the current session (requireAuth guarantees one). */
 export async function postLogout(req: Request, res: Response) {
   await logout(req.sessionId!);
+  res.json({ ok: true });
+}
+
+/** Always 200 with the same message, whether or not the email has an account. */
+export async function postForgotPassword(req: Request, res: Response) {
+  await requestPasswordReset(req.body ?? {});
+  res.json({ ok: true, message: RESET_REQUESTED_MESSAGE });
+}
+
+/** Sets a new password from a reset link and ends every session of the account. */
+export async function postResetPassword(req: Request, res: Response) {
+  await resetPassword(req.body ?? {});
   res.json({ ok: true });
 }
 

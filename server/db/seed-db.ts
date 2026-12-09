@@ -57,7 +57,7 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<S
   return db.transaction(async (tx) => {
     if (options.reset) {
       await tx.execute(
-        sql`truncate table sessions, notifications, feedback_reports, project_updates, feedback, projects, users restart identity cascade`
+        sql`truncate table password_resets, sessions, notifications, feedback_reports, project_updates, feedback, projects, users restart identity cascade`
       );
     } else {
       const [existing] = await tx.select({ id: users.id }).from(users).limit(1);

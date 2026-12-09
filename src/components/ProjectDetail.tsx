@@ -390,6 +390,8 @@ export function ProjectDetail({
     try {
       await onUpdateDescription(project.id, descSuggestion.improvedDescription);
       setDescSuggestion(null);
+    } catch {
+      // App shows an error toast; the suggestion stays so it can be applied again.
     } finally {
       setSavingDesc(false);
     }
@@ -430,6 +432,8 @@ export function ProjectDetail({
     setSavingTags(true);
     try {
       await onTagReviewers(project.id, nextTagged);
+    } catch {
+      // App shows an error toast.
     } finally {
       setSavingTags(false);
     }
@@ -490,8 +494,12 @@ export function ProjectDetail({
       onOpenAuthModal();
       return;
     }
-    await onReportFeedback(feedbackId, reportReason);
-    setReportingId(null);
+    try {
+      await onReportFeedback(feedbackId, reportReason);
+      setReportingId(null);
+    } catch {
+      // App shows an error toast; the report form stays open.
+    }
   }
 
   function handleUpdateFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -519,6 +527,8 @@ export function ProjectDetail({
       setUpdateNote('');
       setLinkedFeedbackId('');
       setShowUpdateForm(false);
+    } catch {
+      // App shows an error toast; the form keeps what was typed.
     } finally {
       setPostingUpdate(false);
     }

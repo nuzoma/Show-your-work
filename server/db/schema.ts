@@ -73,6 +73,25 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_id_idx').on(t.userId)]
 );
 
+/**
+ * Password reset links. Only a SHA-256 hash of each token is stored. A token
+ * works once (used_at) and only until expires_at (1 hour).
+ */
+export const passwordResets = pgTable(
+  'password_resets',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true, mode: 'date' }),
+  },
+  (t) => [index('password_resets_user_id_idx').on(t.userId, t.createdAt)]
+);
+
 export const projects = pgTable(
   'projects',
   {

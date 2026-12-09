@@ -18,12 +18,15 @@ import {
 } from '../utils/reputation';
 import { api } from '../api';
 import { CraftTag, LevelBadge } from './CraftTag';
+import { PasswordInput } from './PasswordInput';
 
 export type AuthTab = 'login' | 'signup';
+/** Where the auth modal opens: a tab, or the "Forgot password?" panel. */
+export type AuthEntry = AuthTab | 'forgot';
 
 interface AuthModalProps {
   currentUser: User | null;
-  initialTab?: AuthTab;
+  initialTab?: AuthEntry;
   onLogin: (payload: { email: string; password: string }) => Promise<void>;
   onSignup: (payload: {
     name: string;
@@ -33,11 +36,13 @@ interface AuthModalProps {
     bio: string;
     primaryCraft: Craft;
   }) => Promise<void>;
+  /** Asks for a reset link; resolves with the server's (always identical) message. */
+  onForgotPassword: (email: string) => Promise<string>;
   onSignOut: () => void;
   onClose: () => void;
 }
 
-const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 8;
 
 const INPUT_CLASS =
   'w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]';
@@ -47,10 +52,12 @@ export function AuthModal({
   initialTab = 'login',
   onLogin,
   onSignup,
+  onForgotPassword,
   onSignOut,
   onClose,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<AuthTab>(initialTab);
+  const [tab, setTab] = useState<AuthTab>(initialTab === 'forgot' ? 'login' : initialTab);
+  const [forgot, setForgot] = useState(initialTab === 'forgot');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -123,12 +130,16 @@ export function AuthModal({
             >
               {currentUser
                 ? 'Your account'
+                : forgot
+                ? 'Reset your password'
                 : tab === 'login'
                 ? 'Log in to Show Your Work'
                 : 'Create your account'}
             </h2>
             <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
-              Sign in to post projects, leave structured critique, or mark helpful feedback.
+              {forgot && !currentUser
+                ? "Enter your account email and we'll send you a link to choose a new password."
+                : 'Sign in to post projects, leave structured critique, or mark helpful feedback.'}
             </p>
           </div>
           <button
@@ -180,6 +191,15 @@ export function AuthModal({
                 </button>
               </div>
             </div>
+          ) : forgot ? (
+            <ForgotPasswordForm
+              initialEmail={email}
+              onSubmit={onForgotPassword}
+              onBack={() => {
+                setForgot(false);
+                setError('');
+              }}
+            />
           ) : (
             <>
               <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl mb-5">
@@ -235,18 +255,30 @@ export function AuthModal({
                     />
                   </div>
                   <div>
-                    <label htmlFor="auth-password" className="block text-sm font-medium text-[#111827] mb-1">
-                      Password
-                    </label>
-                    <input
+                    <div className="flex items-baseline justify-between gap-2 mb-1">
+                      <label htmlFor="auth-password" className="block text-sm font-medium text-[#111827]">
+                        Password
+                      </label>
+                      {tab === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForgot(true);
+                            setError('');
+                          }}
+                          className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <PasswordInput
                       id="auth-password"
-                      type="password"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={setPassword}
                       placeholder={tab === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : ''}
                       autoComplete={tab === 'signup' ? 'new-password' : 'current-password'}
                       className={INPUT_CLASS}
-                      required
                     />
                   </div>
                 </div>
@@ -345,6 +377,109 @@ export function AuthModal({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Asks for a reset link. Shows the same message whether or not the email has an account. */
+function ForgotPasswordForm({
+  initialEmail,
+  onSubmit,
+  onBack,
+}: {
+  initialEmail: string;
+  onSubmit: (email: string) => Promise<string>;
+  onBack: () => void;
+}) {
+  const [email, setEmail] = useState(initialEmail);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [sentMessage, setSentMessage] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Please enter your email.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      setSentMessage(await onSubmit(cleanEmail));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send a reset link.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (sentMessage) {
+    return (
+      <div className="space-y-4">
+        <div
+          role="status"
+          className="p-3.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] text-sm text-[#065F46] flex gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{sentMessage}</span>
+        </div>
+        <p className="text-xs text-[#6B7280]">
+          No email after a few minutes? Check your spam folder, or ask for a new link.
+        </p>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+          >
+            Back to log in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <div>
+        <label htmlFor="forgot-email" className="block text-sm font-medium text-[#111827] mb-1">
+          Email
+        </label>
+        <input
+          id="forgot-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@domain.com"
+          autoComplete="email"
+          className={INPUT_CLASS}
+          required
+        />
+      </div>
+
+      {error && (
+        <p role="alert" className="text-sm text-[#EF4444]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-between gap-3 pt-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-xs sm:text-sm font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+        >
+          Back to log in
+        </button>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+        >
+          {submitting ? 'Sending...' : 'Send reset link'}
+        </button>
+      </div>
+    </form>
   );
 }
 

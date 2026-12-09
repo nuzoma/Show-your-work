@@ -1,8 +1,8 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import type { User } from '../../src/types';
 import { db, Executor } from '../db/client';
 import { toUser, userToRow } from '../db/mappers';
-import { users } from '../db/schema';
+import { feedback, users } from '../db/schema';
 
 export type { User } from '../../src/types';
 
@@ -88,6 +88,30 @@ export const UserModel = {
   ): Promise<{ user: User; passwordHash: string | null } | undefined> {
     const [row] = await exec.select().from(users).where(eq(users.email, email)).limit(1);
     return row ? { user: toUser(row), passwordHash: row.passwordHash } : undefined;
+  },
+
+  /**
+   * The author of a feedback item, with their row locked until the
+   * transaction ends (so two marks can't award the same achievement twice).
+   */
+  async lockReviewerOfFeedback(feedbackId: string, exec: Executor): Promise<User | undefined> {
+    const [row] = await exec
+      .select()
+      .from(users)
+      .where(
+        inArray(
+          users.id,
+          exec.select({ id: feedback.reviewerId }).from(feedback).where(eq(feedback.id, feedbackId))
+        )
+      )
+      .limit(1)
+      .for('update');
+    return row ? toUser(row) : undefined;
+  },
+
+  /** Replaces the user's password hash (password reset). */
+  async setPasswordHash(id: string, passwordHash: string, exec: Executor = db): Promise<void> {
+    await exec.update(users).set({ passwordHash }).where(eq(users.id, id));
   },
 
   /**

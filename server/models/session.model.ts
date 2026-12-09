@@ -31,6 +31,11 @@ export const SessionModel = {
     await exec.delete(sessions).where(eq(sessions.id, id));
   },
 
+  /** Ends every session of a user (after a password reset). */
+  async deleteAllForUser(userId: string, exec: Executor = db): Promise<void> {
+    await exec.delete(sessions).where(eq(sessions.userId, userId));
+  },
+
   /** Removes a user's expired sessions (housekeeping on login). */
   async deleteExpiredForUser(userId: string, exec: Executor = db): Promise<void> {
     await exec

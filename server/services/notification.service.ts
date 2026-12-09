@@ -37,6 +37,24 @@ export async function addNotification(
   return notification;
 }
 
+/** Creates several unread notifications in one insert. */
+export async function addNotifications(inputs: NewNotification[], exec: Executor = db): Promise<void> {
+  await NotificationModel.insertMany(
+    inputs.map((input) => ({
+      id: createUniqueId('notif'),
+      recipientId: input.recipientId,
+      actorId: input.actorId,
+      type: input.type,
+      projectId: input.projectId,
+      feedbackId: input.feedbackId,
+      message: input.message,
+      read: false,
+      createdAt: input.createdAt,
+    })),
+    exec
+  );
+}
+
 /** The user's own notifications, newest first. */
 export async function listNotifications(userId: string): Promise<Notification[]> {
   return NotificationModel.forRecipient(userId);

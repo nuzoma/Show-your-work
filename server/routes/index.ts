@@ -19,6 +19,8 @@ import userRoutes from './user.routes';
  *   GET    /state                      (fields depend on who asks)
  *   POST   /auth/signup
  *   POST   /auth/login
+ *   POST   /auth/forgot-password       (always 200, same message)
+ *   POST   /auth/reset-password
  *   POST   /auth/logout                [auth]
  *   GET    /auth/me                    [auth]
  *   POST   /auth/register              (legacy only)

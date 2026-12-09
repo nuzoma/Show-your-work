@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Feedback, FeedbackMark, FeedbackReport } from '../../src/types';
 import { db, Executor } from '../db/client';
 import { feedbackReportToRow, feedbackToRow, toFeedback } from '../db/mappers';
-import { feedback, FeedbackReportRow, feedbackReports, FeedbackRow } from '../db/schema';
+import { feedback, FeedbackReportRow, feedbackReports, FeedbackRow, projects } from '../db/schema';
 
 export type { Feedback, FeedbackMark, FeedbackPin, FeedbackReport } from '../../src/types';
 
@@ -85,6 +85,68 @@ export const FeedbackModel = {
   async insert(item: Feedback, exec: Executor = db): Promise<Feedback> {
     await FeedbackModel.insertMany([item], exec);
     return (await FeedbackModel.findById(item.id, exec))!;
+  },
+
+  /**
+   * One query for marking: the feedback row and the few project fields the
+   * mark needs. Undefined if either is missing or the project was deleted.
+   */
+  async findForMark(
+    id: string,
+    exec: Executor = db
+  ): Promise<{ row: FeedbackRow; project: { id: string; authorId: string; title: string } } | undefined> {
+    const [found] = await exec
+      .select({
+        row: feedback,
+        project: { id: projects.id, authorId: projects.authorId, title: projects.title },
+      })
+      .from(feedback)
+      .innerJoin(projects, and(eq(projects.id, feedback.projectId), isNull(projects.deletedAt)))
+      .where(eq(feedback.id, id))
+      .limit(1);
+    return found;
+  },
+
+  /** The reports on one feedback item, oldest first. */
+  async reportsFor(id: string, exec: Executor = db): Promise<FeedbackReportRow[]> {
+    return exec
+      .select()
+      .from(feedbackReports)
+      .where(eq(feedbackReports.feedbackId, id))
+      .orderBy(asc(feedbackReports.createdAt), asc(feedbackReports.reporterId));
+  },
+
+  /**
+   * Sets or clears the mark in one round trip and returns the updated
+   * feedback, using `reports` (a mark doesn't change them).
+   */
+  async setMarkWithReports(
+    id: string,
+    mark: FeedbackMark | null,
+    reports: FeedbackReportRow[],
+    exec: Executor = db
+  ): Promise<Feedback> {
+    const [row] = await exec
+      .update(feedback)
+      .set({ mark, markedAt: mark === null ? null : new Date() })
+      .where(eq(feedback.id, id))
+      .returning();
+    return toFeedback(row, reports);
+  },
+
+  /**
+   * A reviewer's feedback for reputation, in one query: no reports, but each
+   * item carries its project's author (deleted projects included, so points
+   * earned on them still count).
+   */
+  async findByReviewerForReputation(reviewerId: string, exec: Executor = db): Promise<Feedback[]> {
+    const rows = await exec
+      .select({ row: feedback, projectAuthorId: projects.authorId })
+      .from(feedback)
+      .innerJoin(projects, eq(projects.id, feedback.projectId))
+      .where(eq(feedback.reviewerId, reviewerId))
+      .orderBy(...newestFirst);
+    return rows.map(({ row, projectAuthorId }) => ({ ...toFeedback(row, []), projectAuthorId }));
   },
 
   /** Sets or clears the creator's mark; markedAt follows the mark. */

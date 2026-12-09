@@ -186,6 +186,23 @@ Goal: users sign in with email and password, and the server decides who is actin
 
 **Checks:** lint, build and smoke pass. Smoke covers the delete flow (403 for a non-creator, 404 on a second delete, 404s on every write after delete, the stripped feedback in `/api/state`, points kept, stats unchanged).
 
+### 4.3 Forgot password (added during Phase 4)
+
+1. Migration: a `password_resets` table (`id`, `user_id`, `token_hash` unique, `created_at`, `expires_at`, `used_at`). Only a SHA-256 hash of each token is stored, like sessions.
+2. `POST /api/auth/forgot-password` `{ email }`: always answers 200 with the same `{ ok, message }`, whether or not the email has an account, and never echoes the email. For an account it creates a token valid for **1 hour** and emails a link to `APP_URL/#reset-password/<token>` (in the hash, so the token never reaches a server log). At most **3 links per account per hour**: after that the answer is the same but no email is sent. A missing or malformed email is a 400.
+3. `POST /api/auth/reset-password` `{ token, password }`: the token works **once**. It sets the new password (same rules as sign up), marks every unused link of that account as used, and **ends every session** of the account. An unknown, expired or used token is a 400.
+4. Frontend: a "Forgot password?" link in the log in form, a reset page at `#reset-password/<token>`, and a show/hide toggle on every password field. After a reset, the user is signed out and the log in modal opens.
+
+### 4.4 Email off the request path, and error toasts (added during Phase 4)
+
+1. A mark sends **one** achievement email listing everything that mark unlocked (it used to send one per achievement).
+2. One nodemailer transporter, created on first use and reused.
+3. Emails are sent in the background after the response (`server/utils/background.ts`), so a mark doesn't wait for SMTP. Target: a mark request under 1 second.
+4. A mark makes fewer database queries: 7 to 11, down from 19 (one joined query for the reviewer's reputation, one for the feedback and its project, the mark update returns the row). Measured locally against Neon us-east-1 (~220 ms per round trip): about 4 s for a mark that unlocks achievements, down from about 9 s. The 1-second target is checked in Phase 5, where the function runs next to the database.
+5. Actions with no form to show an error in (mark, hide, report, post update, tag reviewers, apply the AI description, notifications) show an error toast with the server's message. A form that fails keeps what was typed.
+
+**Checks:** lint, build and smoke pass. Smoke covers forgot password (same answer for known and unknown emails, invisible rate limit, 400s for bad input and bad tokens). A local end-to-end run covers a real reset: single use, expiry, sessions ended, login with the new password.
+
 ---
 
 ## Phase 5: deploy to Vercel with Neon
@@ -195,7 +212,7 @@ Goal: users sign in with email and password, and the server decides who is actin
 3. Express runs on Vercel as one function: add an entry that **exports** the Express app (no `listen`). Keep `server/index.ts` with `listen` for local dev. Vercel builds the frontend with `vite build` and serves it statically. `/api/*` goes to the Express function. Add `vercel.json` only if the zero-config detection doesn't route correctly, and test with a preview deployment.
 4. Run `bun run db:migrate` against the production database, then `bun run db:seed` once.
 5. Environment variables on Vercel: `DATABASE_URL`, `DB_POOL_MAX=1`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `APP_URL`, `SMTP_*` (optional), `SEED_USER_PASSWORD`, `ALLOW_LEGACY_ACTOR_ID=false`.
-6. Achievement emails must finish before the response is sent (a serverless function may stop after responding).
+6. Emails are sent in the background after the response (`runInBackground` in `server/utils/background.ts`). On Vercel a function may be stopped once it has responded, so `runInBackground` must pass the work to `waitUntil` from `@vercel/functions` (add the package). Check on a preview deployment that a mark still answers in under 1 second and the achievement email arrives, and the same for a reset email.
 
 **Checks:** a preview deployment passes `bun run smoke` with `BASE_URL` set to the preview URL. Data persists across redeploys.
 

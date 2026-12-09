@@ -15,7 +15,8 @@ import { User, UserModel } from '../models/user.model';
 import { HttpError } from '../utils/HttpError';
 import { createUniqueId } from '../utils/ids';
 import { sendAchievementEmail } from './mail.service';
-import { addNotification } from './notification.service';
+import { runInBackground } from '../utils/background';
+import { addNotification, addNotifications } from './notification.service';
 
 /** How a mark is described in the reviewer's notification. */
 const MARK_LABELS: Record<FeedbackMark, string> = {
@@ -179,92 +180,85 @@ export async function createFeedback(
 }
 
 /**
- * The reviewer's reputation summary, loading only their own feedback and the
- * projects it belongs to (all computeReviewerSummary needs).
+ * The reviewer's reputation summary from one query: their feedback, each with
+ * its project's author (all computeReviewerSummary needs).
  */
 async function loadReviewerSummary(reviewer: User, exec: Executor): Promise<ReviewerSummary> {
-  const reviewerFeedback = await FeedbackModel.findByReviewer(reviewer.id, exec);
-  const projectIds = Array.from(new Set(reviewerFeedback.map((f) => f.projectId)));
-  // Deleted projects included: reviewers keep the points they earned on them.
-  const reviewedProjects = await ProjectModel.findByIds(projectIds, exec, {
-    includeDeleted: true,
-  });
-  return computeReviewerSummary(
-    reviewer.id,
-    reviewer.primaryCraft,
-    reviewedProjects,
-    reviewerFeedback
-  );
+  const reviewerFeedback = await FeedbackModel.findByReviewerForReputation(reviewer.id, exec);
+  return computeReviewerSummary(reviewer.id, reviewer.primaryCraft, [], reviewerFeedback);
 }
 
 interface AchievementEmail {
   recipient: User;
-  achievement: ReviewerAchievement;
+  achievements: ReviewerAchievement[];
   summary: ReviewerSummary;
   projectTitle: string;
 }
 
 /**
  * Records newly unlocked achievements on the reviewer and notifies them.
- * Returns the unlocked titles and the emails to send once the transaction commits.
+ * Returns the unlocked titles and the one email to send after the response.
  */
 async function awardNewAchievements(
   tx: Transaction,
   reviewer: User,
-  project: Project,
+  project: { id: string; authorId: string; title: string },
   fb: Feedback,
   actor: User | undefined
-): Promise<{ titles: string[]; emails: AchievementEmail[] }> {
+): Promise<{ titles: string[]; email: AchievementEmail | null }> {
   const previouslyUnlocked = new Set(reviewer.unlockedAchievementIds ?? []);
   const nextSummary = await loadReviewerSummary(reviewer, tx);
   const newlyUnlocked = computeReviewerAchievements(nextSummary).filter(
     (a) => a.unlocked && !previouslyUnlocked.has(a.id)
   );
-  if (newlyUnlocked.length === 0) return { titles: [], emails: [] };
+  if (newlyUnlocked.length === 0) return { titles: [], email: null };
 
-  const updatedReviewer = await UserModel.update(
-    reviewer.id,
-    {
-      unlockedAchievementIds: Array.from(
-        new Set([...previouslyUnlocked, ...newlyUnlocked.map((a) => a.id)])
-      ),
-    },
-    tx
-  );
   const nowIso = new Date().toISOString();
-
-  const titles: string[] = [];
-  const emails: AchievementEmail[] = [];
-  for (const ach of newlyUnlocked) {
-    titles.push(ach.title);
-    await addNotification(
+  const [updatedReviewer] = await Promise.all([
+    UserModel.update(
+      reviewer.id,
       {
+        unlockedAchievementIds: Array.from(
+          new Set([...previouslyUnlocked, ...newlyUnlocked.map((a) => a.id)])
+        ),
+      },
+      tx
+    ),
+    addNotifications(
+      newlyUnlocked.map((ach) => ({
         recipientId: reviewer.id,
         actorId: project.authorId,
-        type: 'achievement',
+        type: 'achievement' as const,
         projectId: project.id,
         feedbackId: fb.id,
         message: `Achievement unlocked: “${ach.title}” — ${
           actor?.name || 'A creator'
         } marked your review on “${project.title}”.`,
         createdAt: nowIso,
-      },
+      })),
       tx
-    );
-    emails.push({
+    ),
+  ]);
+
+  return {
+    titles: newlyUnlocked.map((a) => a.title),
+    email: {
       recipient: updatedReviewer,
-      achievement: ach,
+      achievements: newlyUnlocked,
       summary: nextSummary,
       projectTitle: project.title,
-    });
-  }
-  return { titles, emails };
+    },
+  };
 }
 
 /**
  * The project creator marks a review as helpful/improved (or clears the mark).
  * This is what earns reviewers reputation and can unlock achievements.
- * Achievement emails are sent after the transaction commits, before responding.
+ * The achievement email (one per mark) is sent in the background after the response.
+ *
+ * Kept to few queries (7 to 11), because each one is a round trip to the
+ * database. Queries that don't depend on each other are started together;
+ * Drizzle's unnamed statements still run one after another on the connection.
  */
 export async function markFeedback(
   id: string,
@@ -276,7 +270,18 @@ export async function markFeedback(
   }
 
   const result = await db.transaction(async (tx) => {
-    const { fb, project } = await findFeedbackOr404(id, tx);
+    // Round 1: the feedback with its live project, its reports, the creator,
+    // and the reviewer, locked so concurrent marks can't award the same achievement twice.
+    const [found, reports, actor, reviewer] = await Promise.all([
+      FeedbackModel.findForMark(id, tx),
+      FeedbackModel.reportsFor(id, tx),
+      UserModel.findById(actorId, tx),
+      UserModel.lockReviewerOfFeedback(id, tx),
+    ]);
+    if (!found) {
+      throw new HttpError(404, 'Feedback not found.');
+    }
+    const { row: fb, project } = found;
     if (project.authorId !== actorId) {
       throw new HttpError(403, 'Only the project creator can mark feedback.');
     }
@@ -284,37 +289,40 @@ export async function markFeedback(
       throw new HttpError(400, 'Creators cannot mark their own comments.');
     }
 
-    // Lock the reviewer row so concurrent marks can't both award the same achievement.
-    const reviewer = await UserModel.findById(fb.reviewerId, tx, { forUpdate: true });
-    const updated = await FeedbackModel.setMark(fb.id, mark, tx);
+    // Round 2: save the mark and, if it changed, tell the reviewer.
+    const notifyReviewer = mark !== null && reviewer && mark !== fb.mark;
+    const [updated] = await Promise.all([
+      FeedbackModel.setMarkWithReports(fb.id, mark, reports, tx),
+      notifyReviewer
+        ? addNotifications(
+            [
+              {
+                recipientId: reviewer.id,
+                actorId: project.authorId,
+                type: 'feedback_marked',
+                projectId: project.id,
+                feedbackId: fb.id,
+                message: `${actor?.name || 'A creator'} marked your feedback on “${project.title}”: ${MARK_LABELS[mark]}`,
+                createdAt: new Date().toISOString(),
+              },
+            ],
+            tx
+          )
+        : undefined,
+    ]);
 
     if (mark === null || !reviewer) {
-      return { feedback: updated, titles: [] as string[], emails: [] as AchievementEmail[] };
+      return { feedback: updated, titles: [] as string[], email: null as AchievementEmail | null };
     }
 
-    const actor = await UserModel.findById(actorId, tx);
-    // Tell the reviewer their feedback was marked, unless the mark didn't change.
-    if (mark !== fb.mark) {
-      await addNotification(
-        {
-          recipientId: reviewer.id,
-          actorId: project.authorId,
-          type: 'feedback_marked',
-          projectId: project.id,
-          feedbackId: fb.id,
-          message: `${actor?.name || 'A creator'} marked your feedback on “${project.title}”: ${MARK_LABELS[mark]}`,
-          createdAt: new Date().toISOString(),
-        },
-        tx
-      );
-    }
-
-    const { titles, emails } = await awardNewAchievements(tx, reviewer, project, updated, actor);
-    return { feedback: updated, titles, emails };
+    // Round 3 (+ round 4 if anything unlocks): the reviewer's new reputation.
+    const { titles, email } = await awardNewAchievements(tx, reviewer, project, updated, actor);
+    return { feedback: updated, titles, email };
   });
 
-  for (const email of result.emails) {
-    await sendAchievementEmail(email);
+  const { email } = result;
+  if (email) {
+    runInBackground('achievement email', () => sendAchievementEmail(email));
   }
 
   return { feedback: result.feedback, unlockedAchievements: result.titles };
