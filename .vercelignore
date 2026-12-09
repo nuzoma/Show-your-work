@@ -1,0 +1,13 @@
+# Files the Vercel CLI must never upload. Vercel installs and builds remotely.
+# Secrets and local environment files
+.env
+.env.*
+# Installed and built locally; Vercel rebuilds them
+node_modules
+dist
+# Local data and the Phase 0 snapshot
+data
+scripts/baseline-state.json
+# CLI link and logs
+.vercel
+*.log

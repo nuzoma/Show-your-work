@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Vercel CLI link (project and org ids)
+.vercel/
+
+.vercel

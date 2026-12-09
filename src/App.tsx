@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
-import { AuthModal, HowItWorksModal, PostProjectModal } from './components/Modals';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { api, ApiError, clearToken, getToken, onUnauthorized, setToken } from './api';
+import { AuthEntry, AuthModal, HowItWorksModal, PostProjectModal } from './components/Modals';
 import { AppView, Navbar } from './components/Navbar';
 import { ProjectDetail } from './components/ProjectDetail';
 import { ProjectFeed } from './components/ProjectFeed';
-import { ReviewerProfile, ReviewersDirectory } from './components/ReviewerProfile';
+import { ResetPasswordView } from './components/ResetPasswordView';
+import { ReviewerProfile } from './components/ReviewerProfile';
 import { SettingsView } from './components/SettingsView';
 import { Craft, Feedback, FeedbackMark, Notification, Project, User } from './types';
 
-const STORAGE_USER_KEY = 'syw_current_user_id';
+/** Where the old name-only sign-in kept the user id; removed on load. */
+const LEGACY_USER_KEY = 'syw_current_user_id';
 
 function parseHashView(): AppView {
   const hash = window.location.hash.replace(/^#/, '');
@@ -18,11 +21,12 @@ function parseHashView(): AppView {
   if (hash.startsWith('profile/')) {
     return { name: 'profile', userId: hash.slice('profile/'.length) };
   }
-  if (hash === 'reviewers') {
-    return { name: 'reviewers' };
-  }
   if (hash === 'settings') {
     return { name: 'settings' };
+  }
+  if (hash.startsWith('reset-password/')) {
+    const token = decodeURIComponent(hash.slice('reset-password/'.length));
+    if (token) return { name: 'reset-password', token };
   }
   return { name: 'feed' };
 }
@@ -33,10 +37,10 @@ function viewToHash(view: AppView): string {
       return `#project/${view.projectId}`;
     case 'profile':
       return `#profile/${view.userId}`;
-    case 'reviewers':
-      return '#reviewers';
     case 'settings':
       return '#settings';
+    case 'reset-password':
+      return `#reset-password/${encodeURIComponent(view.token)}`;
     default:
       return '#feed';
   }
@@ -50,34 +54,41 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
-    const saved = window.localStorage.getItem(STORAGE_USER_KEY);
-    return saved || null;
-  });
+  /** The signed-in user from GET /api/auth/me, including their own email settings. */
+  const [me, setMe] = useState<User | null>(null);
 
   const [view, setView] = useState<AppView>(() => parseHashView());
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authModalTab, setAuthModalTab] = useState<'switch' | 'create'>('switch');
+  const [authModalTab, setAuthModalTab] = useState<AuthEntry>('login');
   const [showPostModal, setShowPostModal] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
-  const [seedingDemo, setSeedingDemo] = useState(false);
 
-  function openAuthModal(tab: 'switch' | 'create' = 'switch') {
+  const openAuthModal = useCallback((tab: AuthEntry = 'login') => {
     setAuthModalTab(tab);
     setShowAuthModal(true);
-  }
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  }, []);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(
+    null
+  );
   const toastTimerRef = useRef<number | null>(null);
 
-  const showSuccessToast = useCallback((message: string) => {
-    setToastMessage(message);
+  const showToast = useCallback((message: string, tone: 'success' | 'error') => {
+    setToast({ message, tone });
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
+    // Errors stay a little longer so there's time to read them.
     toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+      setToast(null);
+    }, tone === 'error' ? 6000 : 3500);
   }, []);
+
+  const showSuccessToast = useCallback((message: string) => showToast(message, 'success'), [
+    showToast,
+  ]);
+  const showErrorToast = useCallback((message: string) => showToast(message, 'error'), [
+    showToast,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -89,29 +100,55 @@ export default function App() {
 
   const loadState = useCallback(async () => {
     try {
-      const res = await fetch('/api/state');
-      if (!res.ok) throw new Error('Unable to load projects.');
-      const data = (await res.json()) as {
+      const data = await api<{
         users: User[];
         projects: Project[];
         feedback: Feedback[];
         notifications?: Notification[];
-      };
+      }>('/api/state');
       setUsers(data.users);
       setProjects(data.projects);
       setFeedback(data.feedback);
       setNotifications(data.notifications || []);
       setError('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load platform data.');
+    } catch {
+      setError('Unable to load projects.');
     } finally {
       setLoading(false);
     }
   }, []);
 
+  /** Re-reads the signed-in user (and their email settings) from /api/auth/me. */
+  const loadMe = useCallback(async () => {
+    if (!getToken()) {
+      setMe(null);
+      return;
+    }
+    try {
+      const data = await api<{ user: User }>('/api/auth/me', { quiet401: true });
+      setMe(data.user);
+    } catch (err) {
+      // 401: the session expired and api() already cleared the token.
+      if (err instanceof ApiError && err.status === 401) setMe(null);
+    }
+  }, []);
+
   useEffect(() => {
+    // The old name-only sign-in kept a user id here; it no longer signs anyone in.
+    window.localStorage.removeItem(LEGACY_USER_KEY);
+    loadMe();
     loadState();
-  }, [loadState]);
+  }, [loadMe, loadState]);
+
+  // A 401 on a signed-in request means the session expired: sign out and ask to log in again.
+  useEffect(() => {
+    onUnauthorized(() => {
+      setMe(null);
+      setNotifications([]);
+      openAuthModal('login');
+    });
+    return () => onUnauthorized(null);
+  }, [openAuthModal]);
 
   useEffect(() => {
     const onHashChange = () => setView(parseHashView());
@@ -125,37 +162,94 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const currentUser = useMemo(
-    () => users.find((u) => u.id === currentUserId) || null,
-    [users, currentUserId]
-  );
+  /**
+   * The public profile from /api/state stays fresh after each reload; email and
+   * emailNotifications come only from /api/auth/me.
+   */
+  const currentUser = useMemo<User | null>(() => {
+    if (!me) return null;
+    const fromState = users.find((u) => u.id === me.id);
+    return fromState
+      ? { ...fromState, email: me.email, emailNotifications: me.emailNotifications }
+      : me;
+  }, [users, me]);
+  const currentUserId = currentUser?.id ?? null;
 
-  function selectUser(user: User | null) {
-    if (user) {
-      setCurrentUserId(user.id);
-      window.localStorage.setItem(STORAGE_USER_KEY, user.id);
-    } else {
-      setCurrentUserId(null);
-      window.localStorage.setItem(STORAGE_USER_KEY, '');
-    }
+  async function startSession(result: { user: User; token: string }) {
+    setToken(result.token);
+    setMe(result.user);
+    await loadState();
   }
 
-  async function handleCreateUser(payload: {
+  async function handleLogin(payload: { email: string; password: string }) {
+    const result = await api<{ user: User; token: string }>('/api/auth/login', {
+      body: payload,
+    });
+    await startSession(result);
+    showSuccessToast(`Welcome back, ${result.user.name.split(' ')[0]}`);
+  }
+
+  async function handleSignup(payload: {
     name: string;
-    email?: string;
+    email: string;
+    password: string;
     role: string;
     bio: string;
     primaryCraft: Craft;
   }) {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+    const result = await api<{ user: User; token: string }>('/api/auth/signup', {
+      body: payload,
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not create profile.');
+    await startSession(result);
+    showSuccessToast('Account created');
+  }
+
+  async function handleSignOut() {
+    try {
+      await api('/api/auth/logout', { method: 'POST', quiet401: true });
+    } catch {
+      // Already signed out on the server; clear locally either way.
+    }
+    clearToken();
+    setMe(null);
+    setNotifications([]);
     await loadState();
-    selectUser(data.user);
+  }
+
+  async function handleForgotPassword(email: string): Promise<string> {
+    const data = await api<{ message: string }>('/api/auth/forgot-password', {
+      body: { email },
+    });
+    return data.message;
+  }
+
+  /** Sets the new password. The server ends every session, this one included. */
+  async function handleResetPassword(token: string, password: string) {
+    await api('/api/auth/reset-password', { body: { token, password } });
+    clearToken();
+    setMe(null);
+    setNotifications([]);
+    navigate({ name: 'feed' });
+    await loadState();
+    showSuccessToast('Password updated. Log in with your new password.');
+    openAuthModal('login');
+  }
+
+  /**
+   * For actions with no form to show an error in: a failure shows an error
+   * toast with the server's message. An expired session (401) shows none,
+   * because the log in modal opens instead. With `rethrow`, the error is
+   * passed on too, so the caller can keep its form open.
+   */
+  async function withErrorToast(action: () => Promise<void>, options: { rethrow?: boolean } = {}) {
+    try {
+      await action();
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 401)) {
+        showErrorToast(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      }
+      if (options.rethrow) throw err;
+    }
   }
 
   async function handleCreateProject(payload: {
@@ -170,42 +264,34 @@ export default function App() {
     taggedReviewerIds?: string[];
   }): Promise<Project> {
     if (!currentUser) throw new Error('Please sign in first.');
-    const res = await fetch('/api/projects', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, authorId: currentUser.id }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not publish project.');
+    const data = await api<{ project: Project }>('/api/projects', { body: payload });
     await loadState();
     showSuccessToast('Project published to the feed');
-    return data.project as Project;
+    return data.project;
   }
 
   async function handleUpdateDescription(projectId: string, description: string) {
     if (!currentUser) throw new Error('Please sign in first.');
-    const res = await fetch(`/api/projects/${projectId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ actorId: currentUser.id, description }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not update description.');
-    await loadState();
-    showSuccessToast('Description updated');
+    await withErrorToast(
+      async () => {
+        await api(`/api/projects/${projectId}`, { method: 'PATCH', body: { description } });
+        await loadState();
+        showSuccessToast('Description updated');
+      },
+      { rethrow: true }
+    );
   }
 
   async function handleTagReviewers(projectId: string, reviewerIds: string[]) {
     if (!currentUser) throw new Error('Please sign in first.');
-    const res = await fetch(`/api/projects/${projectId}/tag-reviewers`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ actorId: currentUser.id, reviewerIds }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not tag reviewers.');
-    await loadState();
-    showSuccessToast('Tagged reviewers notified');
+    await withErrorToast(
+      async () => {
+        await api(`/api/projects/${projectId}/tag-reviewers`, { body: { reviewerIds } });
+        await loadState();
+        showSuccessToast('Tagged reviewers notified');
+      },
+      { rethrow: true }
+    );
   }
 
   async function handleSubmitFeedback(
@@ -218,37 +304,24 @@ export default function App() {
     }
   ) {
     if (!currentUser) throw new Error('Please sign in first.');
-    const res = await fetch(`/api/projects/${projectId}/feedback`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, reviewerId: currentUser.id }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not submit feedback.');
+    await api(`/api/projects/${projectId}/feedback`, { body: payload });
     await loadState();
     showSuccessToast(
-      currentUser && projects.find((p) => p.id === projectId)?.authorId === currentUser.id
+      projects.find((p) => p.id === projectId)?.authorId === currentUser.id
         ? 'Comment posted'
         : 'Feedback posted'
     );
   }
 
-  async function handleMarkFeedback(
-    feedbackId: string,
-    mark: FeedbackMark | null
-  ) {
+  async function handleMarkFeedback(feedbackId: string, mark: FeedbackMark | null) {
     if (!currentUser) return;
     const fb = feedback.find((f) => f.id === feedbackId);
     const project = fb ? projects.find((p) => p.id === fb.projectId) : undefined;
     if (!project || project.authorId !== currentUser.id) {
       return;
     }
-    const res = await fetch(`/api/feedback/${feedbackId}/mark`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ actorId: currentUser.id, mark }),
-    });
-    if (res.ok) {
+    await withErrorToast(async () => {
+      await api(`/api/feedback/${feedbackId}/mark`, { method: 'PATCH', body: { mark } });
       await loadState();
       showSuccessToast(
         mark === null
@@ -257,32 +330,24 @@ export default function App() {
           ? 'Marked as Improved My Work (+2 pts)'
           : 'Marked as Was Helpful (+1 pt)'
       );
-    }
+    });
   }
 
   async function handleToggleHide(feedbackId: string, hidden: boolean) {
     if (!currentUser) return;
-    const res = await fetch(`/api/feedback/${feedbackId}/hide`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ actorId: currentUser.id, hidden }),
-    });
-    if (res.ok) {
+    await withErrorToast(async () => {
+      await api(`/api/feedback/${feedbackId}/hide`, { method: 'PATCH', body: { hidden } });
       await loadState();
       showSuccessToast(hidden ? 'Comment hidden' : 'Comment restored');
-    }
+    });
   }
 
   async function handleReportFeedback(feedbackId: string, reason: string) {
     if (!currentUser) return;
-    const res = await fetch(`/api/feedback/${feedbackId}/report`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reporterId: currentUser.id, reason }),
-    });
-    if (res.ok) {
+    await withErrorToast(async () => {
+      await api(`/api/feedback/${feedbackId}/report`, { body: { reason } });
       await loadState();
-    }
+    }, { rethrow: true });
   }
 
   async function handlePostUpdate(
@@ -290,15 +355,11 @@ export default function App() {
     payload: { imageUrl: string; note: string; linkedFeedbackId?: string }
   ) {
     if (!currentUser) return;
-    const res = await fetch(`/api/projects/${projectId}/updates`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, authorId: currentUser.id }),
-    });
-    if (res.ok) {
+    await withErrorToast(async () => {
+      await api(`/api/projects/${projectId}/updates`, { body: payload });
       await loadState();
       showSuccessToast('Progress update published');
-    }
+    }, { rethrow: true });
   }
 
   async function handleSaveProfile(payload: {
@@ -312,36 +373,17 @@ export default function App() {
     avatarText: string;
   }) {
     if (!currentUser) return;
-    const res = await fetch(`/api/users/${currentUser.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not update profile.');
-    await loadState();
+    await api(`/api/users/${currentUser.id}`, { method: 'PATCH', body: payload });
+    await Promise.all([loadMe(), loadState()]);
     showSuccessToast('Profile updated');
   }
 
-  async function handleSeedDemoProjects() {
-    if (!currentUser) {
-      setShowAuthModal(true);
-      return;
-    }
-    setSeedingDemo(true);
-    try {
-      const res = await fetch('/api/demo/seed-for-user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: currentUser.id }),
-      });
-      if (res.ok) {
-        await loadState();
-        showSuccessToast('Added 2 demo projects with incoming feedback');
-      }
-    } finally {
-      setSeedingDemo(false);
-    }
+  async function handleDeleteProject(projectId: string) {
+    if (!currentUser) throw new Error('Please sign in first.');
+    await api(`/api/projects/${projectId}`, { method: 'DELETE' });
+    navigate({ name: 'feed' });
+    await loadState();
+    showSuccessToast('Project deleted');
   }
 
   async function handleMarkNotificationRead(notificationId: string) {
@@ -349,11 +391,9 @@ export default function App() {
     setNotifications((prev) =>
       prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
     );
-    await fetch(`/api/notifications/${notificationId}/read`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id }),
-    });
+    await withErrorToast(() =>
+      api(`/api/notifications/${notificationId}/read`, { method: 'PATCH' }).then(() => {})
+    );
   }
 
   async function handleMarkAllNotificationsRead() {
@@ -361,11 +401,9 @@ export default function App() {
     setNotifications((prev) =>
       prev.map((n) => (n.recipientId === currentUser.id ? { ...n, read: true } : n))
     );
-    await fetch('/api/notifications/read-all', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id }),
-    });
+    await withErrorToast(() =>
+      api('/api/notifications/read-all', { method: 'POST' }).then(() => {})
+    );
   }
 
   const userNotifications = useMemo(
@@ -401,7 +439,7 @@ export default function App() {
         view={view}
         onNavigate={navigate}
         onOpenPostModal={() =>
-          currentUser ? setShowPostModal(true) : openAuthModal('switch')
+          currentUser ? setShowPostModal(true) : openAuthModal('login')
         }
         onOpenAuthModal={openAuthModal}
         onOpenHowItWorks={() => setShowHowItWorks(true)}
@@ -443,7 +481,7 @@ export default function App() {
             currentUser={currentUser}
             onBack={() => navigate({ name: 'feed' })}
             onOpenProfile={(userId) => navigate({ name: 'profile', userId })}
-            onOpenAuthModal={() => setShowAuthModal(true)}
+            onOpenAuthModal={() => openAuthModal('login')}
             onSubmitFeedback={handleSubmitFeedback}
             onMarkFeedback={handleMarkFeedback}
             onToggleHide={handleToggleHide}
@@ -451,6 +489,7 @@ export default function App() {
             onPostUpdate={handlePostUpdate}
             onUpdateDescription={handleUpdateDescription}
             onTagReviewers={handleTagReviewers}
+            onDeleteProject={handleDeleteProject}
           />
         ) : view.name === 'profile' && activeProfileUser ? (
           <ReviewerProfile
@@ -459,11 +498,17 @@ export default function App() {
             projects={projects}
             feedback={feedback}
             currentUserId={currentUserId}
-            onBack={() => navigate({ name: 'reviewers' })}
+            onBack={() => navigate({ name: 'feed' })}
             onOpenProject={(projectId) =>
               navigate({ name: 'project', projectId })
             }
             onOpenSettings={() => navigate({ name: 'settings' })}
+          />
+        ) : view.name === 'reset-password' ? (
+          <ResetPasswordView
+            onReset={(password) => handleResetPassword(view.token, password)}
+            onRequestNewLink={() => openAuthModal('forgot')}
+            onCancel={() => navigate({ name: 'feed' })}
           />
         ) : view.name === 'settings' && currentUser ? (
           <SettingsView
@@ -473,22 +518,14 @@ export default function App() {
             users={users}
             onSaveProfile={handleSaveProfile}
             onUnhideFeedback={(id) => handleToggleHide(id, false)}
-            onOpenAuthModal={() => setShowAuthModal(true)}
             onSignOut={() => {
-              selectUser(null);
+              handleSignOut();
               navigate({ name: 'feed' });
             }}
             onBack={() => navigate({ name: 'feed' })}
             onOpenProject={(projectId) =>
               navigate({ name: 'project', projectId })
             }
-          />
-        ) : view.name === 'reviewers' ? (
-          <ReviewersDirectory
-            users={users}
-            projects={projects}
-            feedback={feedback}
-            onOpenProfile={(userId) => navigate({ name: 'profile', userId })}
           />
         ) : (
           <ProjectFeed
@@ -501,10 +538,8 @@ export default function App() {
             }
             onOpenProfile={(userId) => navigate({ name: 'profile', userId })}
             onOpenPostModal={() =>
-              currentUser ? setShowPostModal(true) : openAuthModal('switch')
+              currentUser ? setShowPostModal(true) : openAuthModal('login')
             }
-            onSeedDemoProjects={handleSeedDemoProjects}
-            seedingDemo={seedingDemo}
           />
         )}
       </div>
@@ -522,13 +557,6 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => navigate({ name: 'reviewers' })}
-              className="hover:text-[#111827] cursor-pointer"
-            >
-              Reviewers
-            </button>
-            <button
-              type="button"
               onClick={() => setShowHowItWorks(true)}
               className="hover:text-[#111827] cursor-pointer"
             >
@@ -538,19 +566,25 @@ export default function App() {
         </div>
       </footer>
 
-      {toastMessage && (
+      {toast && (
         <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 bg-[#10B981] text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold"
+          role={toast.tone === 'error' ? 'alert' : 'status'}
+          aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold ${
+            toast.tone === 'error' ? 'bg-[#DC2626]' : 'bg-[#10B981]'
+          }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{toastMessage}</span>
+            {toast.tone === 'error' ? (
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span className={toast.tone === 'error' ? '' : 'truncate'}>{toast.message}</span>
           </div>
           <button
             type="button"
-            onClick={() => setToastMessage(null)}
+            onClick={() => setToast(null)}
             aria-label="Dismiss notification"
             className="ml-1 p-0.5 rounded hover:bg-white/15 cursor-pointer shrink-0"
           >
@@ -561,12 +595,12 @@ export default function App() {
 
       {showAuthModal && (
         <AuthModal
-          users={users}
           currentUser={currentUser}
           initialTab={authModalTab}
-          onSelectUser={(u) => selectUser(u)}
-          onCreateUser={handleCreateUser}
-          onSignOut={() => selectUser(null)}
+          onLogin={handleLogin}
+          onSignup={handleSignup}
+          onForgotPassword={handleForgotPassword}
+          onSignOut={handleSignOut}
           onClose={() => setShowAuthModal(false)}
         />
       )}
@@ -575,6 +609,8 @@ export default function App() {
         <PostProjectModal
           currentUser={currentUser}
           users={users}
+          projects={projects}
+          feedback={feedback}
           onCreateProject={handleCreateProject}
           onCreated={(proj) => navigate({ name: 'project', projectId: proj.id })}
           onClose={() => setShowPostModal(false)}

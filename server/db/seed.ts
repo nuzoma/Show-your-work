@@ -1,17 +1,18 @@
-import { Feedback, Notification, Project, User } from '../src/types';
+import { Feedback, Notification, Project, User } from '../../src/types.js';
 import {
   computeReviewerAchievements,
   computeReviewerSummary,
-} from '../src/utils/reputation';
+} from '../../src/utils/reputation.js';
 
-export interface StoreData {
+/** Everything createSeedData() builds; seed-db.ts writes it to Postgres. */
+export interface SeedData {
   users: User[];
   projects: Project[];
   feedback: Feedback[];
   notifications: Notification[];
 }
 
-export function createSeedData(): StoreData {
+export function createSeedData(): SeedData {
   const users: User[] = [
     {
       id: 'user-julian',
@@ -86,7 +87,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-julian',
       title: 'Design System Elevation & Surface Audit',
       craft: 'UI/UX',
-      imageUrl: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
+      imageUrl: '/images/project_fintech_checkout_1795847834899.jpg',
       liveUrl: 'https://figma.com/file/elevation-token-audit',
       description:
         'Refactored our multi-surface card elevation tokens so white content cards sit cleanly on #F8F9FA without heavy drop shadows or competing borders.',
@@ -101,7 +102,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-maya',
       title: 'AuraFlow Subscription Checkout',
       craft: 'UI/UX',
-      imageUrl: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
+      imageUrl: '/images/project_fintech_checkout_1795847834899.jpg',
       liveUrl: 'https://auraflow.design/checkout-v2',
       description:
         'A two-column SaaS subscription checkout designed to reduce cart abandonment during the annual billing step. Built to keep payment details airy while anchoring the order summary on the right.',
@@ -143,7 +144,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-elena',
       title: 'Voice & Tone Editorial Handbook',
       craft: 'Product Writing',
-      imageUrl: '/src/assets/images/project_editorial_handbook_1795847835017.jpg',
+      imageUrl: '/images/project_editorial_handbook_1795847835017.jpg',
       liveUrl: 'https://handbook.contentcraft.org',
       writingExcerpt:
         'When a payment fails, never blame the customer or hide behind vague error codes. Lead with what happened in plain language, reassure them their data is safe, and offer one immediate recovery action.',
@@ -155,7 +156,7 @@ export function createSeedData(): StoreData {
       updates: [
         {
           id: 'upd-1',
-          imageUrl: '/src/assets/images/project_editorial_handbook_1795847835017.jpg',
+          imageUrl: '/images/project_editorial_handbook_1795847835017.jpg',
           note: 'Shortened the Section 1.2 callouts by 35% and added concrete before/after microcopy pairs based on Maya’s review.',
           linkedFeedbackId: 'fb-elena-1',
           createdAt: '2026-11-27T09:00:00Z',
@@ -167,7 +168,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-marcus',
       title: 'Calm Telemetry Web Analytics',
       craft: 'Frontend Dev',
-      imageUrl: '/src/assets/images/project_climate_dashboard_1795847835948.jpg',
+      imageUrl: '/images/project_climate_dashboard_1795847835948.jpg',
       liveUrl: 'https://calmtelemetry.dev/demo',
       codeSnippet: `function formatDelta(value: number, invertPolarity = false) {
   const positive = invertPolarity ? value < 0 : value > 0;
@@ -188,7 +189,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-priya',
       title: 'Lys & Luna Apothecary Identity',
       craft: 'Brand Design',
-      imageUrl: '/src/assets/images/project_botanical_brand_1795847835856.jpg',
+      imageUrl: '/images/project_botanical_brand_1795847835856.jpg',
       description:
         'Full stationery and rigid box packaging system for a small-batch botanical skincare studio. Designed around blind-embossed letterheads and soft lavender wax seals.',
       pinnedQuestion:
@@ -201,7 +202,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-maya',
       title: 'Kanso Daily Reading Tracker',
       craft: 'UI/UX',
-      imageUrl: '/src/assets/images/project_mobile_habit_1795847836475.jpg',
+      imageUrl: '/images/project_mobile_habit_1795847836475.jpg',
       description:
         'An iOS reading companion focused on calm daily habits rather than aggressive streak guilt. Features a soft peach progress ring and single-tap resume card.',
       pinnedQuestion:
@@ -214,7 +215,7 @@ export function createSeedData(): StoreData {
       authorId: 'user-priya',
       title: 'Quiet Reading Spot Illustrations',
       craft: 'Illustration',
-      imageUrl: '/src/assets/images/project_mobile_habit_1795847836475.jpg',
+      imageUrl: '/images/project_mobile_habit_1795847836475.jpg',
       description:
         'Warm editorial spot illustrations and soft-peach character scenes crafted for mobile empty states and onboarding cards.',
       pinnedQuestion:
@@ -456,97 +457,3 @@ export function createSeedData(): StoreData {
 
   return { users, projects, feedback, notifications };
 }
-
-export function createDemoProjectsForUser(
-  author: User,
-  allUsers: User[]
-): { projects: Project[]; feedback: Feedback[] } {
-  const now = Date.now();
-  const suffix = now.toString(36);
-  const peerReviewers = allUsers.filter((u) => u.id !== author.id);
-  const r1 = peerReviewers[0]?.id || 'user-maya';
-  const r2 = peerReviewers[1]?.id || 'user-elena';
-
-  const uiProject: Project = {
-    id: `proj-demo-ui-${suffix}`,
-    authorId: author.id,
-    title: `${author.name.split(' ')[0]}’s Portfolio Case Study Layout`,
-    craft: 'UI/UX',
-    imageUrl: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
-    liveUrl: 'https://figma.com/file/demo-case-study',
-    description:
-      'A clean two-column product presentation built to spotlight key metrics alongside annotated UI screens before sharing with hiring managers.',
-    pinnedQuestion:
-      'Does the primary action stand out clearly on first glance, or does the summary card compete for attention?',
-    createdAt: new Date(now - 60_000).toISOString(),
-    updates: [],
-  };
-
-  const devProject: Project = {
-    id: `proj-demo-dev-${suffix}`,
-    authorId: author.id,
-    title: 'Keyboard-First Filter & Search Hook',
-    craft: 'Frontend Dev',
-    liveUrl: 'https://github.com/demo/filter-bar-hook',
-    codeSnippet: `export function useFilteredItems<T>(items: T[], query: string, match: (item: T, q: string) => boolean) {
-  return useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return items;
-    return items.filter((item) => match(item, normalized));
-  }, [items, query, match]);
-}`,
-    description:
-      'Lightweight React filter hook keeping search state synced with URL query parameters while avoiding unnecessary re-renders on large lists.',
-    pinnedQuestion:
-      'Should the matcher callback be stabilized internally with a ref so callers do not need useCallback?',
-    createdAt: new Date(now - 120_000).toISOString(),
-    updates: [],
-  };
-
-  const demoFeedback: Feedback[] = [
-    {
-      id: `fb-demo-1-${suffix}`,
-      projectId: uiProject.id,
-      reviewerId: r1,
-      craft: uiProject.craft,
-      body: 'Strong visual balance between the left preview and right summary column. Moving the primary CTA slightly higher above the secondary note will make the hierarchy unmistakable.',
-      nextStep: 'Increase vertical spacing above the secondary disclaimer by 8px so the Indigo CTA owns the bottom anchor.',
-      pin: { x: 36.0, y: 71.0 },
-      mark: null,
-      hidden: false,
-      reports: [],
-      createdAt: new Date(now - 30_000).toISOString(),
-    },
-    {
-      id: `fb-demo-2-${suffix}`,
-      projectId: uiProject.id,
-      reviewerId: r2,
-      craft: uiProject.craft,
-      body: 'The typography scale feels calm and portfolio-ready. One small improvement: the secondary label next to the button reads slightly dense on mobile widths.',
-      nextStep: 'Shorten the helper label to one crisp sentence below the action row.',
-      pin: { x: 64.0, y: 44.0 },
-      mark: null,
-      hidden: false,
-      reports: [],
-      createdAt: new Date(now - 15_000).toISOString(),
-    },
-    {
-      id: `fb-demo-3-${suffix}`,
-      projectId: devProject.id,
-      reviewerId: r1,
-      craft: devProject.craft,
-      body: 'Clean API surface! If a consumer passes an inline arrow function for match, useMemo will recompute on every parent render.',
-      nextStep: 'Wrap match in a useRef synced on render, or omit it from the dependency array only if documented.',
-      mark: null,
-      hidden: false,
-      reports: [],
-      createdAt: new Date(now - 20_000).toISOString(),
-    },
-  ];
-
-  return {
-    projects: [uiProject, devProject],
-    feedback: demoFeedback,
-  };
-}
-

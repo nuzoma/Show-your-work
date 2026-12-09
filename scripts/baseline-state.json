@@ -3,57 +3,90 @@
     {
       "id": "user-julian",
       "name": "Julian Vance",
+      "email": "julian@showyourwork.demo",
+      "emailNotifications": true,
       "role": "Staff Product Designer",
       "bio": "Design systems & conversion flows. I focus on visual hierarchy, clear CTAs, and removing friction from checkout and onboarding.",
       "primaryCraft": "UI/UX",
       "avatarInitials": "JV",
       "avatarBg": "#EDE9FE",
       "avatarText": "#5B21B6",
-      "joinedAt": "2026-11-18T10:00:00Z"
+      "joinedAt": "2026-11-18T10:00:00Z",
+      "unlockedAchievementIds": [
+        "trusted-tier",
+        "rising-tier",
+        "work-catalyst",
+        "portfolio-mentor",
+        "multi-craft",
+        "first-helpful",
+        "founding"
+      ]
     },
     {
       "id": "user-maya",
       "name": "Maya Lin",
+      "email": "maya@showyourwork.demo",
+      "emailNotifications": true,
       "role": "Product Designer",
       "bio": "Designing calm consumer tools and SaaS onboarding experiences. Always looking for honest critique on spacing and copy.",
       "primaryCraft": "UI/UX",
       "avatarInitials": "ML",
       "avatarBg": "#DBEAFE",
       "avatarText": "#1D4ED8",
-      "joinedAt": "2026-11-19T14:20:00Z"
+      "joinedAt": "2026-11-19T14:20:00Z",
+      "unlockedAchievementIds": [
+        "work-catalyst",
+        "first-helpful",
+        "founding"
+      ]
     },
     {
       "id": "user-elena",
       "name": "Elena Rostova",
+      "email": "elena@showyourwork.demo",
+      "emailNotifications": true,
       "role": "Lead UX Writer",
       "bio": "Obsessed with voice, tone, and microcopy that earns user trust without sounding robotic.",
       "primaryCraft": "Product Writing",
       "avatarInitials": "ER",
       "avatarBg": "#D1FAE5",
       "avatarText": "#047857",
-      "joinedAt": "2026-11-20T09:15:00Z"
+      "joinedAt": "2026-11-20T09:15:00Z",
+      "unlockedAchievementIds": [
+        "first-helpful",
+        "founding"
+      ]
     },
     {
       "id": "user-marcus",
       "name": "Marcus Chen",
+      "email": "marcus@showyourwork.demo",
+      "emailNotifications": true,
       "role": "Frontend Architect",
       "bio": "Building fast, accessible data visualization interfaces and crisp design-engineered web apps.",
       "primaryCraft": "Frontend Dev",
       "avatarInitials": "MC",
       "avatarBg": "#FFEDD5",
       "avatarText": "#C2410C",
-      "joinedAt": "2026-11-21T16:45:00Z"
+      "joinedAt": "2026-11-21T16:45:00Z",
+      "unlockedAchievementIds": [
+        "first-helpful",
+        "founding"
+      ]
     },
     {
       "id": "user-priya",
       "name": "Priya Nair",
+      "email": "priya@showyourwork.demo",
+      "emailNotifications": true,
       "role": "Brand & Packaging Director",
       "bio": "Crafting tactile print identities, packaging systems, and warm editorial typography.",
       "primaryCraft": "Brand Design",
       "avatarInitials": "PN",
       "avatarBg": "#FFE4E6",
       "avatarText": "#BE123C",
-      "joinedAt": "2026-11-22T11:30:00Z"
+      "joinedAt": "2026-11-22T11:30:00Z",
+      "unlockedAchievementIds": []
     }
   ],
   "projects": [
@@ -66,6 +99,10 @@
       "liveUrl": "https://figma.com/file/elevation-token-audit",
       "description": "Refactored our multi-surface card elevation tokens so white content cards sit cleanly on #F8F9FA without heavy drop shadows or competing borders.",
       "pinnedQuestion": "Do the card boundaries read cleanly at a glance, or should the active summary card use a slightly stronger border?",
+      "taggedReviewerIds": [
+        "user-maya",
+        "user-elena"
+      ],
       "createdAt": "2026-11-27T21:30:00Z",
       "updates": []
     },
@@ -163,22 +200,6 @@
   ],
   "feedback": [
     {
-      "id": "fb-julian-proj-1",
-      "projectId": "proj-julian-tokens",
-      "reviewerId": "user-maya",
-      "craft": "UI/UX",
-      "body": "The #F8F9FA outer canvas gives the white cards great separation without needing heavy shadows. Around the right-hand summary panel, a 1px #E5E7EB border helps anchor the total.",
-      "nextStep": "Keep the 1px border on interactive summary panels and reserve shadows strictly for floating popovers.",
-      "pin": {
-        "x": 72,
-        "y": 42
-      },
-      "mark": null,
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-27T22:10:00Z"
-    },
-    {
       "id": "fb-julian-proj-2",
       "projectId": "proj-julian-tokens",
       "reviewerId": "user-elena",
@@ -195,32 +216,20 @@
       "createdAt": "2026-11-27T22:40:00Z"
     },
     {
-      "id": "fb-julian-dev-1",
-      "projectId": "proj-julian-palette",
-      "reviewerId": "user-marcus",
-      "craft": "Frontend Dev",
-      "body": "Memoizing the filtered list and avoiding focus theft is clean. Clamping activeIndex inside useEffect causes an extra render frame after typing narrows the list.",
-      "nextStep": "Reset activeIndex directly inside the onQueryChange handler, or derive a clamped index during render instead of useEffect.",
-      "mark": null,
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-27T16:05:00Z"
-    },
-    {
-      "id": "fb-aura-1",
-      "projectId": "proj-auraflow",
-      "reviewerId": "user-julian",
+      "id": "fb-julian-proj-1",
+      "projectId": "proj-julian-tokens",
+      "reviewerId": "user-maya",
       "craft": "UI/UX",
-      "body": "The two-column hierarchy is super clean and the order summary feels trustworthy. However, the white text inside the pastel sky-blue \"Confirm & Pay\" button sits below 3:1 contrast—it feels disabled rather than primary.",
-      "nextStep": "Darken the primary CTA fill to deep ink (#111827) or royal cobalt (#1D4ED8) while keeping the pastel blue for selected payment pills.",
+      "body": "The #F8F9FA outer canvas gives the white cards great separation without needing heavy shadows. Around the right-hand summary panel, a 1px #E5E7EB border helps anchor the total.",
+      "nextStep": "Keep the 1px border on interactive summary panels and reserve shadows strictly for floating popovers.",
       "pin": {
-        "x": 35.5,
-        "y": 72.5
+        "x": 72,
+        "y": 42
       },
       "mark": null,
       "hidden": false,
       "reports": [],
-      "createdAt": "2026-11-27T19:05:00Z"
+      "createdAt": "2026-11-27T22:10:00Z"
     },
     {
       "id": "fb-aura-2",
@@ -239,17 +248,32 @@
       "createdAt": "2026-11-27T20:15:00Z"
     },
     {
-      "id": "fb-elena-1",
-      "projectId": "proj-handbook",
-      "reviewerId": "user-maya",
-      "craft": "Product Writing",
-      "body": "Pairing Voice & Tone directly opposite the Typography scale is a great editorial choice. Section 1.2 reads a bit dense when both paragraphs repeat \"clarity and conciseness.\"",
-      "nextStep": "Replace the second definition paragraph with two 1-line \"Write this / Not this\" examples.",
-      "mark": "improved",
-      "markedAt": "2026-11-26T18:00:00Z",
+      "id": "fb-aura-1",
+      "projectId": "proj-auraflow",
+      "reviewerId": "user-julian",
+      "craft": "UI/UX",
+      "body": "The two-column hierarchy is super clean and the order summary feels trustworthy. However, the white text inside the pastel sky-blue \"Confirm & Pay\" button sits below 3:1 contrast—it feels disabled rather than primary.",
+      "nextStep": "Darken the primary CTA fill to deep ink (#111827) or royal cobalt (#1D4ED8) while keeping the pastel blue for selected payment pills.",
+      "pin": {
+        "x": 35.5,
+        "y": 72.5
+      },
+      "mark": null,
       "hidden": false,
       "reports": [],
-      "createdAt": "2026-11-26T16:40:00Z"
+      "createdAt": "2026-11-27T19:05:00Z"
+    },
+    {
+      "id": "fb-julian-dev-1",
+      "projectId": "proj-julian-palette",
+      "reviewerId": "user-marcus",
+      "craft": "Frontend Dev",
+      "body": "Memoizing the filtered list and avoiding focus theft is clean. Clamping activeIndex inside useEffect causes an extra render frame after typing narrows the list.",
+      "nextStep": "Reset activeIndex directly inside the onQueryChange handler, or derive a clamped index during render instead of useEffect.",
+      "mark": null,
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-27T16:05:00Z"
     },
     {
       "id": "fb-elena-2",
@@ -264,6 +288,19 @@
       "createdAt": "2026-11-26T17:10:00Z"
     },
     {
+      "id": "fb-elena-1",
+      "projectId": "proj-handbook",
+      "reviewerId": "user-maya",
+      "craft": "Product Writing",
+      "body": "Pairing Voice & Tone directly opposite the Typography scale is a great editorial choice. Section 1.2 reads a bit dense when both paragraphs repeat \"clarity and conciseness.\"",
+      "nextStep": "Replace the second definition paragraph with two 1-line \"Write this / Not this\" examples.",
+      "mark": "improved",
+      "markedAt": "2026-11-26T18:00:00Z",
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-26T16:40:00Z"
+    },
+    {
       "id": "fb-telemetry-1",
       "projectId": "proj-telemetry",
       "reviewerId": "user-julian",
@@ -275,73 +312,6 @@
       "hidden": false,
       "reports": [],
       "createdAt": "2026-11-25T14:20:00Z"
-    },
-    {
-      "id": "fb-lysluna-1",
-      "projectId": "proj-lysluna",
-      "reviewerId": "user-julian",
-      "craft": "Brand Design",
-      "body": "The blind deboss on the cream stationery looks refined. The wax seal itself feels modern because it is matte lavender monochrome rather than glossy red, though the L&L inner circle stroke is slightly tight.",
-      "nextStep": "Increase inner ring breathing room around \"L&L\" by ~15% so the emboss catches light cleanly.",
-      "mark": "improved",
-      "markedAt": "2026-11-24T20:10:00Z",
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-24T19:00:00Z"
-    },
-    {
-      "id": "fb-kanso-1",
-      "projectId": "proj-kanso",
-      "reviewerId": "user-julian",
-      "craft": "UI/UX",
-      "body": "The warm peach tone works really well for a calm reading habit—zero anxiety compared to bright streak apps. Moving \"45 / 60 mins\" inside the ring or directly below \"70%\" would eliminate scanning left-to-right.",
-      "nextStep": "Center \"45 / 60m\" as a quiet sub-label directly underneath \"70%\" inside the progress ring.",
-      "mark": "improved",
-      "markedAt": "2026-11-23T15:30:00Z",
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-23T13:15:00Z"
-    },
-    {
-      "id": "fb-kanso-2",
-      "projectId": "proj-kanso",
-      "reviewerId": "user-elena",
-      "craft": "UI/UX",
-      "body": "Love the \"Resume Reading\" label—much friendlier than \"Continue\". On the Library screen, \"1. 2. 3.\" numbering feels like a ranked chart rather than reading history.",
-      "nextStep": "Replace the numbered list prefixes with the finished date or subtle spine thumbnail alignment.",
-      "mark": "helpful",
-      "markedAt": "2026-11-23T17:00:00Z",
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-23T14:50:00Z"
-    },
-    {
-      "id": "fb-kanso-3",
-      "projectId": "proj-kanso",
-      "reviewerId": "user-marcus",
-      "craft": "UI/UX",
-      "body": "Bottom tab bar icons have crisp 44px touch targets. The dot streak indicator at the bottom could include day initials (M T W...) so users know which days they missed.",
-      "mark": "helpful",
-      "markedAt": "2026-11-24T09:10:00Z",
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-23T21:00:00Z"
-    },
-    {
-      "id": "fb-illus-1",
-      "projectId": "proj-illustrations",
-      "reviewerId": "user-maya",
-      "craft": "Illustration",
-      "body": "The warm peach palette keeps the scene calm and inviting. Slightly thickening the outer book outline will help it stay crisp at 320px card widths.",
-      "nextStep": "Bump keyline weight from 1.5px to 2px on the foreground silhouette.",
-      "pin": {
-        "x": 48,
-        "y": 45
-      },
-      "mark": null,
-      "hidden": false,
-      "reports": [],
-      "createdAt": "2026-11-22T18:30:00Z"
     },
     {
       "id": "fb-julian-hist-1",
@@ -367,6 +337,95 @@
       "hidden": false,
       "reports": [],
       "createdAt": "2026-11-24T19:40:00Z"
+    },
+    {
+      "id": "fb-lysluna-1",
+      "projectId": "proj-lysluna",
+      "reviewerId": "user-julian",
+      "craft": "Brand Design",
+      "body": "The blind deboss on the cream stationery looks refined. The wax seal itself feels modern because it is matte lavender monochrome rather than glossy red, though the L&L inner circle stroke is slightly tight.",
+      "nextStep": "Increase inner ring breathing room around \"L&L\" by ~15% so the emboss catches light cleanly.",
+      "mark": "improved",
+      "markedAt": "2026-11-24T20:10:00Z",
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-24T19:00:00Z"
+    },
+    {
+      "id": "fb-kanso-3",
+      "projectId": "proj-kanso",
+      "reviewerId": "user-marcus",
+      "craft": "UI/UX",
+      "body": "Bottom tab bar icons have crisp 44px touch targets. The dot streak indicator at the bottom could include day initials (M T W...) so users know which days they missed.",
+      "mark": "helpful",
+      "markedAt": "2026-11-24T09:10:00Z",
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-23T21:00:00Z"
+    },
+    {
+      "id": "fb-kanso-2",
+      "projectId": "proj-kanso",
+      "reviewerId": "user-elena",
+      "craft": "UI/UX",
+      "body": "Love the \"Resume Reading\" label—much friendlier than \"Continue\". On the Library screen, \"1. 2. 3.\" numbering feels like a ranked chart rather than reading history.",
+      "nextStep": "Replace the numbered list prefixes with the finished date or subtle spine thumbnail alignment.",
+      "mark": "helpful",
+      "markedAt": "2026-11-23T17:00:00Z",
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-23T14:50:00Z"
+    },
+    {
+      "id": "fb-kanso-1",
+      "projectId": "proj-kanso",
+      "reviewerId": "user-julian",
+      "craft": "UI/UX",
+      "body": "The warm peach tone works really well for a calm reading habit—zero anxiety compared to bright streak apps. Moving \"45 / 60 mins\" inside the ring or directly below \"70%\" would eliminate scanning left-to-right.",
+      "nextStep": "Center \"45 / 60m\" as a quiet sub-label directly underneath \"70%\" inside the progress ring.",
+      "mark": "improved",
+      "markedAt": "2026-11-23T15:30:00Z",
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-23T13:15:00Z"
+    },
+    {
+      "id": "fb-illus-1",
+      "projectId": "proj-illustrations",
+      "reviewerId": "user-maya",
+      "craft": "Illustration",
+      "body": "The warm peach palette keeps the scene calm and inviting. Slightly thickening the outer book outline will help it stay crisp at 320px card widths.",
+      "nextStep": "Bump keyline weight from 1.5px to 2px on the foreground silhouette.",
+      "pin": {
+        "x": 48,
+        "y": 45
+      },
+      "mark": null,
+      "hidden": false,
+      "reports": [],
+      "createdAt": "2026-11-22T18:30:00Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "notif-seed-1",
+      "recipientId": "user-maya",
+      "actorId": "user-julian",
+      "type": "tagged",
+      "projectId": "proj-julian-tokens",
+      "message": "Julian Vance tagged you to review “Design System Elevation & Surface Audit”.",
+      "read": false,
+      "createdAt": "2026-11-27T21:35:00Z"
+    },
+    {
+      "id": "notif-seed-2",
+      "recipientId": "user-elena",
+      "actorId": "user-julian",
+      "type": "tagged",
+      "projectId": "proj-julian-tokens",
+      "message": "Julian Vance tagged you to review “Design System Elevation & Surface Audit”.",
+      "read": false,
+      "createdAt": "2026-11-27T21:35:00Z"
     }
   ]
 }

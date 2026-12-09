@@ -12,8 +12,6 @@ interface ProjectFeedProps {
   onOpenProject: (projectId: string) => void;
   onOpenProfile: (userId: string) => void;
   onOpenPostModal: () => void;
-  onSeedDemoProjects?: () => Promise<void>;
-  seedingDemo?: boolean;
 }
 
 export function ProjectFeed({
@@ -24,8 +22,6 @@ export function ProjectFeed({
   onOpenProject,
   onOpenProfile,
   onOpenPostModal,
-  onSeedDemoProjects,
-  seedingDemo = false,
 }: ProjectFeedProps) {
   const [selectedCraft, setSelectedCraft] = useState<'All' | 'Mine' | Craft>('All');
   const [query, setQuery] = useState('');
@@ -173,19 +169,11 @@ export function ProjectFeed({
       </section>
 
       {/* Compact My Projects Bar */}
-      {selectedCraft === 'Mine' && currentUser && myProjectCount > 0 && onSeedDemoProjects && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 px-1">
+      {selectedCraft === 'Mine' && currentUser && myProjectCount > 0 && (
+        <div className="mb-6 px-1">
           <p className="text-sm text-[#6B7280] tabular-nums">
             {myProjectCount} {myProjectCount === 1 ? 'project' : 'projects'} posted by you
           </p>
-          <button
-            type="button"
-            disabled={seedingDemo}
-            onClick={onSeedDemoProjects}
-            className="px-3.5 py-1.5 text-xs font-semibold text-[#4F46E5] bg-white border border-[#E5E7EB] hover:border-[#4F46E5] rounded-full transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-          >
-            {seedingDemo ? 'Adding Demo Projects...' : '+ Add 2 Demo Projects'}
-          </button>
         </div>
       )}
 
@@ -199,20 +187,17 @@ export function ProjectFeed({
           </p>
           <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">
             {selectedCraft === 'Mine'
-              ? 'Post your own work above, or add 2 sample projects with incoming feedback to test marking reviews.'
+              ? 'Share a work in progress and ask one specific question. Reviewers who know your craft will answer it.'
               : 'Try clearing your search or switching back to all projects.'}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {selectedCraft === 'Mine' && onSeedDemoProjects && (
+            {selectedCraft === 'Mine' && (
               <button
                 type="button"
-                disabled={seedingDemo}
-                onClick={onSeedDemoProjects}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+                onClick={onOpenPostModal}
+                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
               >
-                {seedingDemo
-                  ? 'Adding Demo Projects...'
-                  : 'Add 2 Demo Projects with Feedback'}
+                Post your first project
               </button>
             )}
             <button

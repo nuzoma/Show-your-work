@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -11,59 +11,102 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { CRAFTS, Craft, Project, ReviewerSuggestion, User } from '../types';
+import { CRAFTS, Craft, Feedback, Project, ReviewerSuggestion, User } from '../types';
+import {
+  computeReviewerAchievements,
+  computeReviewerSummary,
+} from '../utils/reputation';
+import { api } from '../api';
 import { CraftTag, LevelBadge } from './CraftTag';
+import { PasswordInput } from './PasswordInput';
+import { checkImageFile, uploadImage } from '../utils/imageUpload';
+
+export type AuthTab = 'login' | 'signup';
+/** Where the auth modal opens: a tab, or the "Forgot password?" panel. */
+export type AuthEntry = AuthTab | 'forgot';
 
 interface AuthModalProps {
-  users: User[];
   currentUser: User | null;
-  initialTab?: 'switch' | 'create';
-  onSelectUser: (user: User) => void;
-  onCreateUser: (payload: {
+  initialTab?: AuthEntry;
+  onLogin: (payload: { email: string; password: string }) => Promise<void>;
+  onSignup: (payload: {
     name: string;
-    email?: string;
+    email: string;
+    password: string;
     role: string;
     bio: string;
     primaryCraft: Craft;
   }) => Promise<void>;
+  /** Asks for a reset link; resolves with the server's (always identical) message. */
+  onForgotPassword: (email: string) => Promise<string>;
   onSignOut: () => void;
   onClose: () => void;
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]';
+
 export function AuthModal({
-  users,
   currentUser,
-  initialTab = 'switch',
-  onSelectUser,
-  onCreateUser,
+  initialTab = 'login',
+  onLogin,
+  onSignup,
+  onForgotPassword,
   onSignOut,
   onClose,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<'switch' | 'create'>(initialTab);
+  const [tab, setTab] = useState<AuthTab>(initialTab === 'forgot' ? 'login' : initialTab);
+  const [forgot, setForgot] = useState(initialTab === 'forgot');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState('');
   const [primaryCraft, setPrimaryCraft] = useState<Craft>('UI/UX');
   const [bio, setBio] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  async function handleCreate(e: React.FormEvent) {
+  function switchTab(next: AuthTab) {
+    setTab(next);
+    setError('');
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) {
+    const cleanEmail = email.trim();
+    if (tab === 'signup' && !name.trim()) {
       setError('Please enter your name.');
+      return;
+    }
+    if (!cleanEmail) {
+      setError('Please enter your email.');
+      return;
+    }
+    if (tab === 'signup' && password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
       return;
     }
     setSubmitting(true);
     setError('');
     try {
-      await onCreateUser({
-        name,
-        email: email.trim() || undefined,
-        role,
-        bio,
-        primaryCraft,
-      });
+      if (tab === 'login') {
+        await onLogin({ email: cleanEmail, password });
+      } else {
+        await onSignup({
+          name: name.trim(),
+          email: cleanEmail,
+          password,
+          role,
+          bio,
+          primaryCraft,
+        });
+      }
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -86,10 +129,18 @@ export function AuthModal({
               id="auth-modal-title"
               className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
             >
-              {currentUser ? 'Account & Demo Personas' : 'Sign in to Show Your Work'}
+              {currentUser
+                ? 'Your account'
+                : forgot
+                ? 'Reset your password'
+                : tab === 'login'
+                ? 'Log in to Show Your Work'
+                : 'Create your account'}
             </h2>
             <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
-              Sign in to post projects, leave structured critique, or mark helpful feedback.
+              {forgot && !currentUser
+                ? "Enter your account email and we'll send you a link to choose a new password."
+                : 'Sign in to post projects, leave structured critique, or mark helpful feedback.'}
             </p>
           </div>
           <button
@@ -103,218 +154,226 @@ export function AuthModal({
         </div>
 
         <div className="p-4 sm:p-6 overflow-y-auto flex-1">
-          <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl mb-5">
-            <button
-              type="button"
-              onClick={() => setTab('switch')}
-              className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                tab === 'switch'
-                  ? 'bg-white text-[#111827] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Quick Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('create')}
-              className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                tab === 'create'
-                  ? 'bg-white text-[#111827] shadow-xs'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Create New Profile
-            </button>
-          </div>
-
-          {tab === 'switch' ? (
-            <div className="space-y-2.5">
-              {users.map((user) => {
-                const isActive = currentUser?.id === user.id;
-                return (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectUser(user);
-                      onClose();
-                    }}
-                    className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                      isActive
-                        ? 'border-[#4F46E5] bg-[#EEF2FF]/60'
-                        : 'border-[#E5E7EB] hover:border-[#D1D5DB] hover:bg-[#F8F9FA]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0"
-                        style={{
-                          backgroundColor: user.avatarBg,
-                          color: user.avatarText,
-                        }}
-                      >
-                        {user.avatarInitials}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-[#111827] text-sm truncate">
-                            {user.name}
-                          </span>
-                          {isActive && (
-                            <CheckCircle2
-                              className="w-4 h-4 text-[#4F46E5] shrink-0"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </div>
-                        <p className="text-xs text-[#6B7280] truncate">
-                          {user.role} · {user.primaryCraft}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold shrink-0 ${
-                        isActive ? 'text-[#4F46E5]' : 'text-[#6B7280]'
-                      }`}
-                    >
-                      {isActive ? 'Active' : 'Use'}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {currentUser && (
-                <div className="pt-3 border-t border-[#E5E7EB] flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSignOut();
-                      onClose();
-                    }}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#EF4444] hover:bg-[#FEE2E2]/60 px-3 py-1.5 rounded-lg cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="auth-name"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Full Name
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Jordan Park"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="auth-email"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Email (for achievements)
-                  </label>
-                  <input
-                    id="auth-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="auth-role"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Role
-                  </label>
-                  <input
-                    id="auth-role"
-                    type="text"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    placeholder="e.g., Product Designer"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="auth-craft"
-                    className="block text-sm font-medium text-[#111827] mb-1"
-                  >
-                    Primary Craft
-                  </label>
-                  <select
-                    id="auth-craft"
-                    value={primaryCraft}
-                    onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  >
-                    {CRAFTS.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="auth-bio"
-                  className="block text-sm font-medium text-[#111827] mb-1"
+          {currentUser ? (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl border border-[#4F46E5] bg-[#EEF2FF]/60 flex items-center gap-3">
+                <span
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0"
+                  style={{
+                    backgroundColor: currentUser.avatarBg,
+                    color: currentUser.avatarText,
+                  }}
                 >
-                  Short Bio
-                </label>
-                <textarea
-                  id="auth-bio"
-                  rows={2}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="What do you design, write, or build?"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
-                />
+                  {currentUser.avatarInitials}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#111827] text-sm truncate">
+                      {currentUser.name}
+                    </span>
+                    <CheckCircle2 className="w-4 h-4 text-[#4F46E5] shrink-0" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs text-[#6B7280] truncate">
+                    {currentUser.email || `${currentUser.role} · ${currentUser.primaryCraft}`}
+                  </p>
+                </div>
               </div>
-
-              {error && <p className="text-sm text-[#EF4444]">{error}</p>}
-
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                  onClick={() => {
+                    onSignOut();
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#EF4444] hover:bg-[#FEE2E2]/60 px-3 py-1.5 rounded-lg cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
-                >
-                  {submitting ? 'Creating...' : 'Continue'}
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out</span>
                 </button>
               </div>
-            </form>
+            </div>
+          ) : forgot ? (
+            <ForgotPasswordForm
+              initialEmail={email}
+              onSubmit={onForgotPassword}
+              onBack={() => {
+                setForgot(false);
+                setError('');
+              }}
+            />
+          ) : (
+            <>
+              <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl mb-5">
+                {(['login', 'signup'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => switchTab(t)}
+                    className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      tab === t
+                        ? 'bg-white text-[#111827] shadow-xs'
+                        : 'text-[#6B7280] hover:text-[#111827]'
+                    }`}
+                  >
+                    {t === 'login' ? 'Log In' : 'Sign Up'}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                {tab === 'signup' && (
+                  <div>
+                    <label htmlFor="auth-name" className="block text-sm font-medium text-[#111827] mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      id="auth-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g., Jordan Park"
+                      autoComplete="name"
+                      className={INPUT_CLASS}
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="auth-email" className="block text-sm font-medium text-[#111827] mb-1">
+                      Email
+                    </label>
+                    <input
+                      id="auth-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@domain.com"
+                      autoComplete="email"
+                      className={INPUT_CLASS}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2 mb-1">
+                      <label htmlFor="auth-password" className="block text-sm font-medium text-[#111827]">
+                        Password
+                      </label>
+                      {tab === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForgot(true);
+                            setError('');
+                          }}
+                          className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <PasswordInput
+                      id="auth-password"
+                      value={password}
+                      onChange={setPassword}
+                      placeholder={tab === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : ''}
+                      autoComplete={tab === 'signup' ? 'new-password' : 'current-password'}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+
+                {tab === 'signup' && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="auth-role" className="block text-sm font-medium text-[#111827] mb-1">
+                          Role
+                        </label>
+                        <input
+                          id="auth-role"
+                          type="text"
+                          value={role}
+                          onChange={(e) => setRole(e.target.value)}
+                          placeholder="e.g., Product Designer"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="auth-craft" className="block text-sm font-medium text-[#111827] mb-1">
+                          Primary Craft
+                        </label>
+                        <select
+                          id="auth-craft"
+                          value={primaryCraft}
+                          onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
+                          className={`${INPUT_CLASS} bg-white`}
+                        >
+                          {CRAFTS.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="auth-bio" className="block text-sm font-medium text-[#111827] mb-1">
+                        Short Bio
+                      </label>
+                      <textarea
+                        id="auth-bio"
+                        rows={2}
+                        value={bio}
+                        onChange={(e) => setBio(e.target.value)}
+                        placeholder="What do you design, write, or build?"
+                        className={`${INPUT_CLASS} resize-none`}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {error && (
+                  <p role="alert" className="text-sm text-[#EF4444]">
+                    {error}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => switchTab(tab === 'login' ? 'signup' : 'login')}
+                    className="text-xs sm:text-sm font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                  >
+                    {tab === 'login' ? 'New here? Sign up' : 'Have an account? Log in'}
+                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+                    >
+                      {submitting
+                        ? tab === 'login'
+                          ? 'Logging in...'
+                          : 'Creating...'
+                        : tab === 'login'
+                        ? 'Log In'
+                        : 'Create Account'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </>
           )}
         </div>
       </div>
@@ -322,31 +381,134 @@ export function AuthModal({
   );
 }
 
+/** Asks for a reset link. Shows the same message whether or not the email has an account. */
+function ForgotPasswordForm({
+  initialEmail,
+  onSubmit,
+  onBack,
+}: {
+  initialEmail: string;
+  onSubmit: (email: string) => Promise<string>;
+  onBack: () => void;
+}) {
+  const [email, setEmail] = useState(initialEmail);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [sentMessage, setSentMessage] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Please enter your email.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      setSentMessage(await onSubmit(cleanEmail));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send a reset link.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (sentMessage) {
+    return (
+      <div className="space-y-4">
+        <div
+          role="status"
+          className="p-3.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] text-sm text-[#065F46] flex gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{sentMessage}</span>
+        </div>
+        <p className="text-xs text-[#6B7280]">
+          No email after a few minutes? Check your spam folder, or ask for a new link.
+        </p>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+          >
+            Back to log in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <div>
+        <label htmlFor="forgot-email" className="block text-sm font-medium text-[#111827] mb-1">
+          Email
+        </label>
+        <input
+          id="forgot-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@domain.com"
+          autoComplete="email"
+          className={INPUT_CLASS}
+          required
+        />
+      </div>
+
+      {error && (
+        <p role="alert" className="text-sm text-[#EF4444]">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-between gap-3 pt-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-xs sm:text-sm font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+        >
+          Back to log in
+        </button>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+        >
+          {submitting ? 'Sending...' : 'Send reset link'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 const SAMPLE_SHOWCASES: { craft: Craft; label: string; url: string }[] = [
   {
     craft: 'UI/UX',
     label: 'SaaS Checkout UI',
-    url: '/src/assets/images/project_fintech_checkout_1795847834899.jpg',
+    url: '/images/project_fintech_checkout_1795847834899.jpg',
   },
   {
     craft: 'Product Writing',
     label: 'Editorial Guide',
-    url: '/src/assets/images/project_editorial_handbook_1795847835017.jpg',
+    url: '/images/project_editorial_handbook_1795847835017.jpg',
   },
   {
     craft: 'Frontend Dev',
     label: 'Analytics Dashboard',
-    url: '/src/assets/images/project_climate_dashboard_1795847835948.jpg',
+    url: '/images/project_climate_dashboard_1795847835948.jpg',
   },
   {
     craft: 'Brand Design',
     label: 'Brand Stationery',
-    url: '/src/assets/images/project_botanical_brand_1795847835856.jpg',
+    url: '/images/project_botanical_brand_1795847835856.jpg',
   },
   {
     craft: 'Illustration',
     label: 'Mobile Reading App',
-    url: '/src/assets/images/project_mobile_habit_1795847836475.jpg',
+    url: '/images/project_mobile_habit_1795847836475.jpg',
   },
 ];
 
@@ -430,6 +592,8 @@ const CRAFT_POST_PROMPTS: Record<
 interface PostProjectModalProps {
   currentUser: User;
   users: User[];
+  projects?: Project[];
+  feedback?: Feedback[];
   onCreateProject: (payload: {
     title: string;
     craft: Craft;
@@ -448,6 +612,8 @@ interface PostProjectModalProps {
 export function PostProjectModal({
   currentUser,
   users,
+  projects = [],
+  feedback = [],
   onCreateProject,
   onCreated,
   onClose,
@@ -462,6 +628,9 @@ export function PostProjectModal({
   const [imageUrl, setImageUrl] = useState(initialIsVisual ? initialSample : '');
   const [showOptionalImage, setShowOptionalImage] = useState(initialIsVisual);
   const [hasCustomImage, setHasCustomImage] = useState(false);
+  // A picked file is uploaded on submit; until then it is shown from a local preview URL.
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [liveUrl, setLiveUrl] = useState('');
   const [codeSnippet, setCodeSnippet] = useState('');
   const [writingExcerpt, setWritingExcerpt] = useState('');
@@ -481,6 +650,7 @@ export function PostProjectModal({
   const [suggestingReviewers, setSuggestingReviewers] = useState(false);
   const [reviewerSuggestions, setReviewerSuggestions] = useState<ReviewerSuggestion[]>([]);
   const [reviewerAiError, setReviewerAiError] = useState('');
+  const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -508,23 +678,38 @@ export function PostProjectModal({
     }
   }
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  /** Replaces the picked file (or clears it with null). */
+  function choosePendingFile(file: File | null) {
+    setPendingFile(file);
+    setPreviewUrl(file ? URL.createObjectURL(file) : '');
+  }
+
+  /** Sets a typed or sample image URL, dropping any picked file. */
+  function chooseImageUrl(url: string) {
+    choosePendingFile(null);
+    setImageUrl(url);
+  }
+
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setError('Please pick an image smaller than 4 MB.');
+    const problem = checkImageFile(file);
+    if (problem) {
+      setError(problem);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-        setHasCustomImage(true);
-        setShowOptionalImage(true);
-        setError('');
-      }
-    };
-    reader.readAsDataURL(file);
+    choosePendingFile(file);
+    setImageUrl('');
+    setHasCustomImage(true);
+    setShowOptionalImage(true);
+    setError('');
   }
 
   function toggleTaggedReviewer(userId: string) {
@@ -545,20 +730,10 @@ export function PostProjectModal({
     setImprovingDesc(true);
     setDescAiError('');
     try {
-      const res = await fetch('/api/ai/improve-description', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          craft,
-          description,
-          pinnedQuestion,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not generate suggestions.');
-      }
+      const data = await api<{ improvedDescription: string; tips?: string[] }>(
+        '/api/ai/improve-description',
+        { body: { title, craft, description, pinnedQuestion } }
+      );
       setDescSuggestion({
         improvedDescription: data.improvedDescription,
         tips: data.tips || [],
@@ -580,21 +755,10 @@ export function PostProjectModal({
     setSuggestingReviewers(true);
     setReviewerAiError('');
     try {
-      const res = await fetch('/api/ai/suggest-reviewers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          craft,
-          description,
-          pinnedQuestion,
-          excludeUserId: currentUser.id,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not suggest reviewers.');
-      }
+      const data = await api<{ suggestions?: ReviewerSuggestion[] }>(
+        '/api/ai/suggest-reviewers',
+        { body: { title, craft, description, pinnedQuestion } }
+      );
       setReviewerSuggestions(data.suggestions || []);
     } catch (err) {
       setReviewerAiError(
@@ -614,10 +778,12 @@ export function PostProjectModal({
     setSubmitting(true);
     setError('');
     try {
+      // Upload the picked image first; only its URL is sent with the project.
+      const finalImageUrl = pendingFile ? await uploadImage(pendingFile) : imageUrl.trim();
       const created = await onCreateProject({
         title,
         craft,
-        imageUrl: imageUrl.trim() || undefined,
+        imageUrl: finalImageUrl || undefined,
         liveUrl: liveUrl.trim() || undefined,
         codeSnippet:
           craft === 'Frontend Dev' && codeSnippet.trim()
@@ -967,54 +1133,106 @@ export function PostProjectModal({
                   const u = userMap.get(sug.userId);
                   if (!u) return null;
                   const isTagged = taggedReviewerIds.includes(u.id);
+                  const isInspecting = inspectedUserId === u.id;
+                  const reviewerSummary = isInspecting
+                    ? computeReviewerSummary(u.id, u.primaryCraft, projects, feedback)
+                    : null;
+                  const earnedTitles = reviewerSummary
+                    ? computeReviewerAchievements(reviewerSummary, u.name, 'third-person')
+                        .filter((a) => a.unlocked)
+                        .map((a) => a.badgeLabel || a.title)
+                    : [];
+
                   return (
-                    <div
-                      key={u.id}
-                      className="p-3 flex items-start justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
-                          style={{
-                            backgroundColor: u.avatarBg,
-                            color: u.avatarText,
-                          }}
-                        >
-                          {u.avatarInitials}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center flex-wrap gap-1.5">
-                            <span className="text-xs font-semibold text-[#111827]">
-                              {u.name}
-                            </span>
-                            <LevelBadge level={sug.level} />
+                    <div key={u.id} className="p-3 space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                            style={{
+                              backgroundColor: u.avatarBg,
+                              color: u.avatarText,
+                            }}
+                          >
+                            {u.avatarInitials}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedUserId(isInspecting ? null : u.id)
+                                }
+                                className="text-xs font-semibold text-[#111827] hover:text-[#4F46E5] hover:underline cursor-pointer"
+                              >
+                                {u.name}
+                              </button>
+                              <LevelBadge level={sug.level} />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedUserId(isInspecting ? null : u.id)
+                                }
+                                className="text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                              >
+                                {isInspecting ? 'Hide profile' : 'View profile'}
+                              </button>
+                            </div>
+                            <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                              {sug.reason}
+                            </p>
                           </div>
-                          <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
-                            {sug.reason}
-                          </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleTaggedReviewer(u.id)}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
+                            isTagged
+                              ? 'bg-[#10B981] text-white'
+                              : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
+                          }`}
+                        >
+                          {isTagged ? (
+                            <>
+                              <Check className="w-3 h-3" aria-hidden="true" />
+                              <span>Tagged</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="w-3 h-3" aria-hidden="true" />
+                              <span>Tag</span>
+                            </>
+                          )}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleTaggedReviewer(u.id)}
-                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
-                          isTagged
-                            ? 'bg-[#10B981] text-white'
-                            : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
-                        }`}
-                      >
-                        {isTagged ? (
-                          <>
-                            <Check className="w-3 h-3" aria-hidden="true" />
-                            <span>Tagged</span>
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="w-3 h-3" aria-hidden="true" />
-                            <span>Tag</span>
-                          </>
-                        )}
-                      </button>
+
+                      {isInspecting && reviewerSummary && (
+                        <div className="pt-2.5 border-t border-[#E5E7EB] space-y-1.5 text-xs">
+                          <div className="text-[#6B7280]">
+                            <span className="font-medium text-[#111827]">{u.role}</span>
+                            {' · '}
+                            {u.primaryCraft}
+                            {' · '}
+                            <span className="tabular-nums">
+                              {reviewerSummary.totalPoints} pts
+                            </span>
+                            {' · '}
+                            <span className="tabular-nums">
+                              {reviewerSummary.uniqueCreatorsHelped}{' '}
+                              {reviewerSummary.uniqueCreatorsHelped === 1
+                                ? 'person helped'
+                                : 'people helped'}
+                            </span>
+                          </div>
+                          <p className="text-[#374151] leading-relaxed">{u.bio}</p>
+                          {earnedTitles.length > 0 && (
+                            <p className="text-[11px] text-[#6B7280]">
+                              <span className="font-medium text-[#111827]">Badges: </span>
+                              {earnedTitles.join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1044,7 +1262,7 @@ export function PostProjectModal({
                       type="button"
                       onClick={() => {
                         setShowOptionalImage(false);
-                        setImageUrl('');
+                        chooseImageUrl('');
                         setHasCustomImage(false);
                       }}
                       className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
@@ -1057,7 +1275,7 @@ export function PostProjectModal({
                     <span>Upload</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handleFileChange}
                       className="sr-only"
                     />
@@ -1067,9 +1285,9 @@ export function PostProjectModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-start">
                 <div className="sm:col-span-2 aspect-[4/3] rounded-xl overflow-hidden bg-[#F8F9FA] border border-[#E5E7EB]">
-                  {imageUrl ? (
+                  {previewUrl || imageUrl ? (
                     <img
-                      src={imageUrl}
+                      src={previewUrl || imageUrl}
                       alt="Project preview"
                       className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
@@ -1083,12 +1301,16 @@ export function PostProjectModal({
                 <div className="sm:col-span-3 space-y-2.5 min-w-0">
                   <input
                     type="text"
-                    value={imageUrl.startsWith('data:') ? '' : imageUrl}
+                    value={imageUrl}
                     onChange={(e) => {
-                      setImageUrl(e.target.value);
+                      chooseImageUrl(e.target.value);
                       setHasCustomImage(true);
                     }}
-                    placeholder="Paste an image URL or pick a sample"
+                    placeholder={
+                      pendingFile
+                        ? `${pendingFile.name} (uploads when you post)`
+                        : 'Paste an https:// image URL or pick a sample'
+                    }
                     className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
                   />
                   <div className="flex flex-wrap gap-1.5">
@@ -1097,11 +1319,11 @@ export function PostProjectModal({
                         key={sample.label}
                         type="button"
                         onClick={() => {
-                          setImageUrl(sample.url);
+                          chooseImageUrl(sample.url);
                           setHasCustomImage(true);
                         }}
                         className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          imageUrl === sample.url
+                          !pendingFile && imageUrl === sample.url
                             ? 'bg-[#4F46E5] text-white'
                             : 'bg-[#F8F9FA] border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827]'
                         }`}
@@ -1147,7 +1369,7 @@ export function PostProjectModal({
               disabled={submitting}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
-              {submitting ? 'Publishing...' : 'Publish Project'}
+              {submitting ? (pendingFile ? 'Uploading image...' : 'Publishing...') : 'Publish Project'}
             </button>
           </div>
         </div>
