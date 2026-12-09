@@ -84,7 +84,7 @@ export function ProjectFeed({
               Get your work portfolio-ready.
             </h1>
             <p className="mt-3.5 text-base sm:text-[17px] text-[#6B7280] leading-relaxed max-w-150">
-              Stop posting into the void. Get structured feedback from people who actually know your craft. Give helpful feedback to earn a public reputation.
+              Share your projects. Get valuable feedback from professionals in your field.
             </p>
             <div className="mt-6">
               <button
