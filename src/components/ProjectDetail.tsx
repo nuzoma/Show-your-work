@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
+  ChevronLeft,
   AtSign,
   Check,
   Code2,
@@ -11,9 +11,9 @@ import {
   Flag,
   MapPin,
   Maximize2,
-  MessageCircleQuestion,
   Plus,
   RotateCcw,
+  Share,
   Sparkles,
   Trash2,
   Upload,
@@ -111,7 +111,7 @@ function renderTextWithMentions(
           key={`${matchedUser.id}-${start}`}
           type="button"
           onClick={() => onOpenProfile(matchedUser.id)}
-          className="text-[#4F46E5] font-medium hover:underline cursor-pointer"
+          className="text-[#111111] font-semibold underline underline-offset-2 cursor-pointer"
         >
           @{matchedUser.name}
         </button>
@@ -171,6 +171,7 @@ export function ProjectDetail({
   const [showHidden, setShowHidden] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
+  const [copiedProjectLink, setCopiedProjectLink] = useState(false);
 
   // P1 Progress Update state
   const [showUpdateForm, setShowUpdateForm] = useState(false);
@@ -553,6 +554,27 @@ export function ProjectDetail({
   const craftTheme = CRAFT_THEME[project.craft];
   const hasImage = Boolean(project.imageUrl) && !imageFailed;
 
+  // "Shared to" shows the reviewers the creator tagged on this project.
+  const sharedParticipants = useMemo(
+    () =>
+      (project.taggedReviewerIds || [])
+        .map((id) => userMap.get(id))
+        .filter((u): u is User => Boolean(u))
+        .slice(0, 4),
+    [project.taggedReviewerIds, userMap]
+  );
+
+  async function handleCopyProjectLink() {
+    try {
+      const url = `${window.location.origin}/#project/${project.id}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedProjectLink(true);
+      setTimeout(() => setCopiedProjectLink(false), 2000);
+    } catch {
+      // Clipboard blocked in restricted context
+    }
+  }
+
   async function handleConfirmDelete() {
     setDeleting(true);
     setDeleteError('');
@@ -567,28 +589,76 @@ export function ProjectDetail({
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+      {/* Studio Top Bar: Circular Back + Shared to Avatars + Share Link */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+          className="inline-flex items-center gap-2.5 text-sm font-medium text-[#3F392C] hover:text-[#111111] cursor-pointer group"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span className="w-10 h-10 rounded-full bg-[#EADCB8] group-hover:bg-[#DFCE9F] text-[#111111] inline-flex items-center justify-center transition-colors">
+            <ChevronLeft className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
+          </span>
           <span>Back to Feed</span>
         </button>
+
+        <div className="flex items-center gap-2.5">
+          {sharedParticipants.length > 0 && (
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-medium text-[#5E543E]">
+                Shared to
+              </span>
+              <div className="flex items-center -space-x-2">
+                {sharedParticipants.map((participant) => (
+                  <button
+                    key={participant.id}
+                    type="button"
+                    onClick={() => onOpenProfile(participant.id)}
+                    title={`${participant.name} (${participant.primaryCraft})`}
+                    aria-label={`${participant.name}'s profile`}
+                    className="w-9 h-9 rounded-full border-2 border-[#F5E9C8] flex items-center justify-center text-xs font-bold cursor-pointer hover:scale-105 transition-transform"
+                    style={{
+                      backgroundColor: participant.avatarBg,
+                      color: participant.avatarText,
+                    }}
+                  >
+                    {participant.avatarInitials}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleCopyProjectLink}
+            aria-label={copiedProjectLink ? 'Project link copied' : 'Share project link'}
+            title={copiedProjectLink ? 'Copied link!' : 'Copy project link'}
+            className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full bg-[#EADCB8] hover:bg-[#DFCE9F] text-[#111111] transition-colors cursor-pointer text-xs font-semibold"
+          >
+            {copiedProjectLink ? (
+              <>
+                <Check className="w-4 h-4 text-[#1B4D32]" strokeWidth={2.2} aria-hidden="true" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <Share className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Split Screen: Left 60% (7 cols) / Right 40% (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* LEFT SIDE: Work Showcase, Description & Progress Updates */}
         <div className="lg:col-span-7 min-w-0 space-y-6">
-          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB] space-y-5 min-w-0">
+          <div className="bg-[#FBF5E3] rounded-[28px] p-5 sm:p-7 border border-[#E2D4AE] space-y-6 min-w-0">
             {hasImage && (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {/* Minimal Pinning Toolbar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7B7058]">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#4F46E5]" aria-hidden="true" />
+                    <MapPin className="w-3.5 h-3.5 text-[#D96B43]" aria-hidden="true" />
                     <span>
                       {showPins
                         ? isCreator
@@ -604,7 +674,7 @@ export function ProjectDetail({
                     <button
                       type="button"
                       onClick={() => setShowPins((v) => !v)}
-                      className="px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:bg-[#F3F4F6] font-medium cursor-pointer transition-colors"
+                      className="px-3 py-1 rounded-full bg-[#EFE3C2] border border-[#DFCE9F] text-[#111111] hover:border-[#111111] font-medium cursor-pointer transition-colors"
                     >
                       {showPins
                         ? `Hide pins (${pinnedItems.length})`
@@ -614,7 +684,7 @@ export function ProjectDetail({
                       type="button"
                       onClick={() => setLightboxSrc(project.imageUrl || null)}
                       aria-label="Inspect image fullscreen"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:bg-[#F3F4F6] font-medium cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EFE3C2] border border-[#DFCE9F] text-[#111111] hover:border-[#111111] font-medium cursor-pointer transition-colors"
                     >
                       <Maximize2 className="w-3 h-3" aria-hidden="true" />
                       <span>Expand</span>
@@ -625,17 +695,22 @@ export function ProjectDetail({
                 {/* Interactive Pin Canvas */}
                 <div
                   onClick={handleImageClick}
-                  className={`relative rounded-xl overflow-hidden ${craftTheme.cardTint} select-none ${
+                  className={`relative select-none ${
                     showPins && !isCreator ? 'cursor-crosshair' : 'cursor-default'
                   }`}
                 >
-                  <img
-                    src={project.imageUrl}
-                    alt={project.title}
-                    referrerPolicy="no-referrer"
-                    onError={() => setImageFailed(true)}
-                    className="w-full h-auto block object-cover"
-                  />
+                  <div
+                    className={`rounded-[20px] overflow-hidden border border-[#E2D4AE] ${craftTheme.cardTint}`}
+                  >
+                    <img
+                      src={project.imageUrl}
+                      alt={project.title}
+                      draggable={false}
+                      referrerPolicy="no-referrer"
+                      onError={() => setImageFailed(true)}
+                      className="w-full h-auto block object-cover"
+                    />
+                  </div>
 
                   {/* Existing Numbered Pins */}
                   {showPins &&
@@ -646,10 +721,10 @@ export function ProjectDetail({
                       const isActive = activeFeedbackId === fb.id;
                       const pinColor =
                         fb.mark === 'improved'
-                          ? 'bg-[#10B981] text-white'
+                          ? 'bg-[#2E6F4E] text-white'
                           : fb.mark === 'helpful'
-                          ? 'bg-[#4F46E5] text-white'
-                          : 'bg-[#111827] text-white';
+                          ? 'bg-[#4A4231] text-white'
+                          : 'bg-[#D96B43] text-white';
 
                       return (
                         <button
@@ -666,18 +741,18 @@ export function ProjectDetail({
                             top: `${fb.pin.y}%`,
                           }}
                           aria-label={`Pin ${num} by ${reviewer?.name || 'Reviewer'}`}
-                          className={`group/pin absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-2 border-white shadow-md flex items-center justify-center text-xs font-bold font-mono tabular-nums transition-transform cursor-pointer ${pinColor} ${
+                          className={`group/pin absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-2 border-[#FBF5E3] flex items-center justify-center text-xs font-bold font-mono tabular-nums transition-transform cursor-pointer ${pinColor} ${
                             isActive
-                              ? 'scale-125 ring-4 ring-[#4F46E5]/25 z-20'
+                              ? 'scale-125 ring-2 ring-[#111111] z-20'
                               : 'hover:scale-110 z-10'
                           }`}
                         >
                           {num}
-                          <span className="hidden sm:block pointer-events-none opacity-0 group-hover/pin:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-9 w-48 rounded-xl bg-[#111827] text-white text-[11px] font-sans font-normal p-2.5 shadow-lg text-left z-30">
+                          <span className="hidden sm:block pointer-events-none opacity-0 group-hover/pin:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-9 w-48 rounded-2xl bg-[#111111] text-[#FBF5E3] text-[11px] font-sans font-normal p-3 text-left z-30">
                             <span className="block font-semibold">
                               {reviewer?.name || 'Reviewer'}
                             </span>
-                            <span className="block text-slate-300 line-clamp-2 mt-0.5">
+                            <span className="block text-[#D8CCA8] line-clamp-2 mt-0.5">
                               {fb.body || fb.nextStep}
                             </span>
                           </span>
@@ -693,7 +768,7 @@ export function ProjectDetail({
                         left: `${draftPin.x}%`,
                         top: `${draftPin.y}%`,
                       }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#4F46E5] text-white border-2 border-white shadow-lg ring-4 ring-[#4F46E5]/20 flex items-center justify-center z-20"
+                      className="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#111111] text-white border-2 border-[#FBF5E3] ring-2 ring-[#111111] flex items-center justify-center z-20"
                     >
                       <Plus className="w-4 h-4" />
                     </div>
@@ -701,7 +776,7 @@ export function ProjectDetail({
                 </div>
 
                 {draftPin && (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#EEF2FF] border border-[#E0E7FF] text-xs text-[#111827]">
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-full bg-[#EFE3C2] border border-[#DFCE9F] text-xs text-[#111111]">
                     <span className="font-medium">
                       Pin placed on image—write your feedback in the box and submit.
                     </span>
@@ -709,14 +784,14 @@ export function ProjectDetail({
                       <button
                         type="button"
                         onClick={() => textareaRef.current?.focus()}
-                        className="font-semibold text-[#4F46E5] underline cursor-pointer lg:hidden"
+                        className="font-semibold text-[#111111] underline cursor-pointer lg:hidden"
                       >
                         Write Note
                       </button>
                       <button
                         type="button"
                         onClick={() => setDraftPin(null)}
-                        className="text-[#6B7280] hover:text-[#111827] font-medium cursor-pointer"
+                        className="text-[#5E543E] hover:text-[#111111] font-medium cursor-pointer"
                       >
                         Clear
                       </button>
@@ -728,8 +803,8 @@ export function ProjectDetail({
 
             {/* Craft-Native Code Block for Frontend Dev */}
             {project.codeSnippet && (
-              <div className="rounded-xl bg-[#111827] text-slate-100 p-4 sm:p-5 overflow-x-auto">
-                <div className="flex items-center gap-2 text-xs font-medium text-slate-300 mb-3">
+              <div className="rounded-[20px] bg-[#171511] text-[#F5E9C8] p-5 overflow-x-auto">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#C8BC9E] mb-3">
                   <Code2 className="w-4 h-4" aria-hidden="true" />
                   <span>Code Snippet</span>
                 </div>
@@ -741,34 +816,34 @@ export function ProjectDetail({
 
             {/* Craft-Native Editorial Excerpt for Product Writing */}
             {project.writingExcerpt && (
-              <div className="rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] p-5 sm:p-6">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#15803D] mb-2.5">
+              <div className="rounded-[20px] bg-[#EFE3C2]/70 border border-[#DFCE9F] p-5 sm:p-6">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#1B4D32] mb-2.5">
                   <FileText className="w-4 h-4" aria-hidden="true" />
                   <span>Copy &amp; Writeup Excerpt</span>
                 </div>
-                <div className="text-[15px] leading-relaxed text-[#111827] whitespace-pre-line">
+                <div className="text-[15px] leading-[1.65] text-[#2F2A20] whitespace-pre-line">
                   {project.writingExcerpt}
                 </div>
               </div>
             )}
 
-            <div className="px-1 min-w-0">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight [text-wrap:balance] break-words min-w-0">
+                <h1 className="font-display text-2xl sm:text-4xl font-medium text-[#111111] tracking-[-0.025em] leading-[1.08] [text-wrap:balance] break-words min-w-0">
                   {project.title}
                 </h1>
                 <CraftTag craft={project.craft} size="md" />
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm text-[#6B7280]">
+              <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm text-[#7B7058]">
                 {author && (
                   <button
                     type="button"
                     onClick={() => onOpenProfile(author.id)}
-                    className="inline-flex items-center gap-2 font-medium text-[#111827] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-2 font-semibold text-[#111111] hover:underline cursor-pointer"
                   >
                     <span
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[11px] font-semibold"
+                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[11px] font-bold"
                       style={{
                         backgroundColor: author.avatarBg,
                         color: author.avatarText,
@@ -790,7 +865,7 @@ export function ProjectDetail({
                       href={project.liveUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-[#4F46E5] hover:text-[#4338CA] underline underline-offset-4"
+                      className="inline-flex items-center gap-1 font-semibold text-[#111111] underline underline-offset-4 hover:opacity-75"
                     >
                       <span>
                         {project.craft === 'Frontend Dev'
@@ -804,7 +879,7 @@ export function ProjectDetail({
               </div>
 
               <div className="mt-5 space-y-3 min-w-0">
-                <p className="text-[15px] text-[#111827]/90 leading-relaxed whitespace-pre-line break-words">
+                <p className="text-[15px] text-[#2F2A20] leading-[1.65] whitespace-pre-line break-words">
                   {project.description}
                 </p>
 
@@ -814,7 +889,7 @@ export function ProjectDetail({
                       type="button"
                       disabled={improvingDesc}
                       onClick={handleImproveDescription}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] underline underline-offset-4 hover:opacity-75 disabled:opacity-50 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
@@ -827,7 +902,7 @@ export function ProjectDetail({
                         setDeleteError('');
                         setConfirmingDelete(true);
                       }}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#EF4444] hover:text-[#B91C1C] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B91C1C] hover:opacity-75 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Delete project</span>
@@ -836,29 +911,29 @@ export function ProjectDetail({
                 )}
 
                 {descAiError && (
-                  <p className="text-xs text-[#EF4444]">{descAiError}</p>
+                  <p className="text-xs text-[#B91C1C]">{descAiError}</p>
                 )}
 
                 {descSuggestion && (
-                  <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-4 space-y-2.5">
+                  <div className="rounded-2xl bg-[#EFE3C2]/70 border border-[#DFCE9F] p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111]">
                         <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Suggested Description</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setDescSuggestion(null)}
-                        className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                        className="text-xs text-[#5E543E] hover:text-[#111111] cursor-pointer"
                       >
                         Dismiss
                       </button>
                     </div>
-                    <p className="text-sm text-[#111827] leading-relaxed">
+                    <p className="text-sm text-[#111111] leading-relaxed">
                       {descSuggestion.improvedDescription}
                     </p>
                     {descSuggestion.tips.length > 0 && (
-                      <ul className="space-y-1 text-xs text-[#6B7280] list-disc pl-4">
+                      <ul className="space-y-1 text-xs text-[#5E543E] list-disc pl-4">
                         {descSuggestion.tips.map((tip, i) => (
                           <li key={i}>{tip}</li>
                         ))}
@@ -869,7 +944,7 @@ export function ProjectDetail({
                         type="button"
                         disabled={savingDesc}
                         onClick={handleApplyDescriptionSuggestion}
-                        className="px-4 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+                        className="px-4 py-1.5 text-xs font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 cursor-pointer"
                       >
                         {savingDesc ? 'Applying...' : 'Apply Suggestion'}
                       </button>
@@ -881,10 +956,10 @@ export function ProjectDetail({
               {/* Tagged Reviewers + AI Reviewer Suggestions */}
               {((project.taggedReviewerIds && project.taggedReviewerIds.length > 0) ||
                 isCreator) && (
-                <div className="mt-5 pt-4 border-t border-[#E5E7EB] space-y-3">
+                <div className="mt-6 pt-5 border-t border-[#E2D4AE] space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]">
-                      <span className="font-medium text-[#111827]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#7B7058]">
+                      <span className="font-semibold text-[#111111]">
                         Tagged reviewers:
                       </span>
                       {project.taggedReviewerIds && project.taggedReviewerIds.length > 0 ? (
@@ -894,7 +969,7 @@ export function ProjectDetail({
                           return (
                             <span
                               key={uid}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#4338CA] font-medium"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFE3C2] border border-[#DFCE9F] text-[#111111] font-semibold"
                             >
                               <button
                                 type="button"
@@ -909,7 +984,7 @@ export function ProjectDetail({
                                   disabled={savingTags}
                                   onClick={() => handleToggleProjectTag(u.id)}
                                   aria-label={`Remove ${u.name}`}
-                                  className="hover:text-[#111827] cursor-pointer"
+                                  className="hover:opacity-60 cursor-pointer"
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -931,7 +1006,7 @@ export function ProjectDetail({
                           onChange={(e) => {
                             if (e.target.value) handleToggleProjectTag(e.target.value);
                           }}
-                          className="max-w-full text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                          className="max-w-full text-xs text-[#111111] bg-[#EFE3C2] border border-[#DFCE9F] rounded-full px-3 py-1.5 focus:outline-none focus:border-[#111111]"
                         >
                           <option value="">+ Tag reviewer</option>
                           {users
@@ -950,7 +1025,7 @@ export function ProjectDetail({
                           type="button"
                           disabled={suggestingReviewers}
                           onClick={handleSuggestReviewers}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#111111] underline underline-offset-4 hover:opacity-75 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                         >
                           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>
@@ -962,11 +1037,11 @@ export function ProjectDetail({
                   </div>
 
                   {reviewerAiError && (
-                    <p className="text-xs text-[#EF4444]">{reviewerAiError}</p>
+                    <p className="text-xs text-[#B91C1C]">{reviewerAiError}</p>
                   )}
 
                   {isCreator && reviewerSuggestions.length > 0 && (
-                    <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
+                    <div className="rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F] divide-y divide-[#DFCE9F]">
                       {reviewerSuggestions.map((sug) => {
                         const u = userMap.get(sug.userId);
                         if (!u) return null;
@@ -974,11 +1049,11 @@ export function ProjectDetail({
                         return (
                           <div
                             key={u.id}
-                            className="p-3 flex items-start justify-between gap-3"
+                            className="p-3.5 flex items-start justify-between gap-3"
                           >
                             <div className="flex items-start gap-2.5 min-w-0">
                               <span
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5"
                                 style={{
                                   backgroundColor: u.avatarBg,
                                   color: u.avatarText,
@@ -991,7 +1066,7 @@ export function ProjectDetail({
                                   <button
                                     type="button"
                                     onClick={() => onOpenProfile(u.id)}
-                                    className="text-xs font-semibold text-[#111827] hover:text-[#4F46E5] hover:underline cursor-pointer"
+                                    className="text-xs font-bold text-[#111111] hover:underline cursor-pointer"
                                   >
                                     {u.name}
                                   </button>
@@ -999,12 +1074,12 @@ export function ProjectDetail({
                                   <button
                                     type="button"
                                     onClick={() => onOpenProfile(u.id)}
-                                    className="text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                                    className="text-[11px] font-semibold text-[#111111] underline cursor-pointer"
                                   >
                                     View profile
                                   </button>
                                 </div>
-                                <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                                <p className="text-xs text-[#5E543E] mt-0.5 leading-snug">
                                   {sug.reason}
                                 </p>
                               </div>
@@ -1015,8 +1090,8 @@ export function ProjectDetail({
                               onClick={() => handleToggleProjectTag(u.id)}
                               className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
                                 isTagged
-                                  ? 'bg-[#10B981] text-white'
-                                  : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
+                                  ? 'bg-[#2E6F4E] text-white'
+                                  : 'bg-[#FBF5E3] border border-[#DFCE9F] text-[#111111] hover:border-[#111111]'
                               }`}
                             >
                               {isTagged ? (
@@ -1042,13 +1117,13 @@ export function ProjectDetail({
           </div>
 
           {/* Dedicated Progress Updates (Before & After) Section */}
-          <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5E7EB] space-y-4">
+          <section className="bg-[#FBF5E3] rounded-[28px] p-5 sm:p-7 border border-[#E2D4AE] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-[#111827] tracking-tight">
+                <h2 className="font-display text-lg font-semibold text-[#111111] tracking-tight">
                   Progress Updates
                 </h2>
-                <p className="text-xs text-[#6B7280] mt-0.5">
+                <p className="text-xs text-[#7B7058] mt-0.5">
                   Before &amp; after iterations showing how feedback shaped the work.
                 </p>
               </div>
@@ -1056,7 +1131,7 @@ export function ProjectDetail({
                 <button
                   type="button"
                   onClick={() => setShowUpdateForm(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Post Update</span>
@@ -1067,10 +1142,10 @@ export function ProjectDetail({
             {isCreator && showUpdateForm && (
               <form
                 onSubmit={handleUpdateSubmit}
-                className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-4 space-y-3.5"
+                className="rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F] p-4 space-y-3.5"
               >
                 <div>
-                  <label className="block text-xs font-medium text-[#111827] mb-1">
+                  <label className="block text-xs font-semibold text-[#111111] mb-1">
                     What did you change based on the feedback?
                   </label>
                   <textarea
@@ -1078,7 +1153,7 @@ export function ProjectDetail({
                     value={updateNote}
                     onChange={(e) => setUpdateNote(e.target.value)}
                     placeholder="e.g., Increased CTA button contrast and simplified the secondary action..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-[#DFCE9F] bg-[#FBF5E3] text-sm text-[#111111] focus:outline-none focus:border-[#111111] resize-none"
                     required
                   />
                 </div>
@@ -1086,10 +1161,10 @@ export function ProjectDetail({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-medium text-[#111827]">
+                      <span className="text-xs font-semibold text-[#111111]">
                         Updated Image URL (Optional)
                       </span>
-                      <label className="inline-flex items-center gap-1 text-xs text-[#4F46E5] hover:text-[#4338CA] cursor-pointer font-medium">
+                      <label className="inline-flex items-center gap-1 text-xs text-[#111111] underline cursor-pointer font-semibold">
                         <Upload className="w-3 h-3" />
                         <span>Upload</span>
                         <input
@@ -1112,18 +1187,18 @@ export function ProjectDetail({
                           ? `${pendingUpdateFile.name} (uploads when you publish)`
                           : 'https:// image URL or upload a file (max 5 MB)'
                       }
-                      className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                      className="w-full px-3 py-2 rounded-full border border-[#DFCE9F] bg-[#FBF5E3] text-xs text-[#111111] focus:outline-none focus:border-[#111111]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#111827] mb-1">
+                    <label className="block text-xs font-semibold text-[#111111] mb-1">
                       Link Helpful Review (Optional)
                     </label>
                     <select
                       value={linkedFeedbackId}
                       onChange={(e) => setLinkedFeedbackId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                      className="w-full px-3 py-2 rounded-full border border-[#DFCE9F] text-xs text-[#111111] bg-[#FBF5E3] focus:outline-none focus:border-[#111111]"
                     >
                       <option value="">None linked</option>
                       {markedFeedbackOptions.map((fb) => {
@@ -1139,7 +1214,7 @@ export function ProjectDetail({
                 </div>
 
                 {updateError && (
-                  <p role="alert" className="text-xs text-[#EF4444]">
+                  <p role="alert" className="text-xs text-[#B91C1C] font-medium">
                     {updateError}
                   </p>
                 )}
@@ -1148,14 +1223,14 @@ export function ProjectDetail({
                   <button
                     type="button"
                     onClick={() => setShowUpdateForm(false)}
-                    className="px-4 py-2 text-xs font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold text-[#5E543E] hover:text-[#111111] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={postingUpdate}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] cursor-pointer"
                   >
                     {postingUpdate
                       ? pendingUpdateFile
@@ -1168,7 +1243,7 @@ export function ProjectDetail({
             )}
 
             {project.updates.length === 0 ? (
-              <div className="rounded-xl bg-[#F8F9FA] px-4 py-4 text-xs text-[#6B7280]">
+              <div className="rounded-2xl bg-[#EFE3C2]/50 border border-[#E2D4AE] px-4 py-4 text-xs text-[#7B7058]">
                 No progress updates posted yet.
               </div>
             ) : (
@@ -1184,27 +1259,27 @@ export function ProjectDetail({
                   return (
                     <div
                       key={upd.id}
-                      className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-4 space-y-2.5"
+                      className="rounded-2xl bg-[#EFE3C2]/55 border border-[#DFCE9F] p-4 space-y-2.5"
                     >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1B4D32] bg-[#DCE8DC] border border-[#C2D6C3] px-2.5 py-0.5 rounded-full">
                           <Check className="w-3 h-3" aria-hidden="true" />
                           <span>Iteration Posted</span>
                         </span>
-                        <span className="text-[#6B7280] tabular-nums">
+                        <span className="text-[#7B7058] tabular-nums">
                           {formatShortDate(upd.createdAt)}
                         </span>
                       </div>
-                      <p className="text-sm text-[#111827] leading-relaxed">
+                      <p className="text-[15px] text-[#2F2A20] leading-[1.65]">
                         {upd.note}
                       </p>
                       {linked && linkedAuthor && (
-                        <div className="text-xs text-[#6B7280] bg-white rounded-lg px-3 py-2 border border-[#E5E7EB]">
+                        <div className="text-xs text-[#5E543E] bg-[#FBF5E3] rounded-xl px-3 py-2 border border-[#E2D4AE]">
                           Inspired by{' '}
                           <button
                             type="button"
                             onClick={() => onOpenProfile(linkedAuthor.id)}
-                            className="font-semibold text-[#111827] hover:underline cursor-pointer"
+                            className="font-semibold text-[#111111] hover:underline cursor-pointer"
                           >
                             {linkedAuthor.name}
                           </button>
@@ -1216,7 +1291,7 @@ export function ProjectDetail({
                         <button
                           type="button"
                           onClick={() => setLightboxSrc(upd.imageUrl || null)}
-                          className="block w-full aspect-[16/9] rounded-lg overflow-hidden bg-white border border-[#E5E7EB] cursor-pointer"
+                          className="block w-full aspect-[16/9] rounded-xl overflow-hidden bg-[#FBF5E3] border border-[#E2D4AE] cursor-pointer"
                         >
                           <img
                             src={upd.imageUrl}
@@ -1237,12 +1312,15 @@ export function ProjectDetail({
         {/* RIGHT SIDE: Pinned Question, Progressive Feedback Form & Critique Thread */}
         <div className="lg:col-span-5 min-w-0 space-y-5">
           {/* Top: Creator's Question Pinned Prominently */}
-          <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB]">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] mb-1.5">
-              <MessageCircleQuestion className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="bg-[#F6EAE0] rounded-[26px] p-5 sm:p-6 border border-[#E5CEBB] space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#8C3B1E]">
+              <span className="inline-flex flex-col items-center shrink-0" aria-hidden="true">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#C85A32]" />
+                <span className="w-[1.5px] h-3.5 bg-[#8C3B1E]/60" />
+              </span>
               <span>Feedback question</span>
             </div>
-            <p className="text-[16px] sm:text-[17px] font-semibold text-[#111827] leading-snug">
+            <p className="font-display text-xl font-semibold text-[#111111] tracking-tight leading-snug">
               {project.pinnedQuestion}
             </p>
           </div>
@@ -1250,30 +1328,30 @@ export function ProjectDetail({
           {/* Middle: Reviewer Structured Feedback Form OR Creator Reply Form */}
           <form
             onSubmit={handleFeedbackSubmit}
-            className="bg-white rounded-2xl p-5 border border-[#E5E7EB] space-y-3.5"
+            className="bg-[#FBF5E3] rounded-[26px] p-5 sm:p-6 border border-[#E2D4AE] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="feedback-body"
-                className="text-sm font-semibold text-[#111827]"
+                className="font-display text-lg font-semibold text-[#111111] tracking-tight"
               >
                 {isCreator ? 'Add a Comment or Reply' : 'Leave Structured Feedback'}
               </label>
-              <span className="text-xs text-[#6B7280]">
+              <span className="text-xs text-[#7B7058]">
                 {isCreator ? 'Author' : project.craft}
               </span>
             </div>
 
             {!isCreator && draftPin && (
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EEF2FF] border border-[#E0E7FF] text-xs text-[#111827]">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[#EFE3C2] border border-[#DFCE9F] text-xs text-[#111111]">
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <MapPin className="w-3.5 h-3.5 text-[#4F46E5]" aria-hidden="true" />
+                  <MapPin className="w-3.5 h-3.5 text-[#D96B43]" strokeWidth={2} aria-hidden="true" />
                   <span>Pinned to image spot ({draftPin.x}%, {draftPin.y}%)</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setDraftPin(null)}
-                  className="text-[#4F46E5] hover:text-[#4338CA] font-semibold cursor-pointer"
+                  className="text-[#111111] underline font-semibold cursor-pointer"
                 >
                   Clear pin
                 </button>
@@ -1319,14 +1397,14 @@ export function ProjectDetail({
                     ? 'Reply to a reviewer (type @ to mention), or add context...'
                     : 'What works? What would you change? (Type @ to mention someone)'
                 }
-                className="w-full px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F5E9C8]/55 border border-[#DFCE9F] text-[15px] leading-[1.65] text-[#2F2A20] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111] resize-y"
               />
 
               {mentionMatch && mentionCandidates.length > 0 && (
                 <div
                   role="listbox"
                   aria-label="Mention a user"
-                  className="absolute left-0 right-0 mt-1 bg-white rounded-xl border border-[#E5E7EB] shadow-lg overflow-hidden z-30 divide-y divide-[#E5E7EB]"
+                  className="absolute left-0 right-0 mt-1 bg-[#FBF5E3] rounded-2xl border border-[#111111] overflow-hidden z-30 divide-y divide-[#E7DAB7] shadow-md"
                 >
                   {mentionCandidates.map((candidate, idx) => (
                     <button
@@ -1338,15 +1416,15 @@ export function ProjectDetail({
                         e.preventDefault();
                         insertMentionUser(candidate);
                       }}
-                      className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                      className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
                         idx === mentionIndex
-                          ? 'bg-[#EEF2FF] text-[#111827]'
-                          : 'bg-white hover:bg-[#F8F9FA] text-[#111827]'
+                          ? 'bg-[#EFE3C2] text-[#111111]'
+                          : 'bg-[#FBF5E3] hover:bg-[#F5E9C8] text-[#111111]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2 min-w-0">
                         <span
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
                           style={{
                             backgroundColor: candidate.avatarBg,
                             color: candidate.avatarText,
@@ -1358,7 +1436,7 @@ export function ProjectDetail({
                           {candidate.name}
                         </span>
                       </span>
-                      <span className="text-[#6B7280] shrink-0">
+                      <span className="text-[#7B7058] shrink-0">
                         {candidate.primaryCraft}
                       </span>
                     </button>
@@ -1372,7 +1450,7 @@ export function ProjectDetail({
                 <button
                   type="button"
                   onClick={() => setShowNextStep(true)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5E543E] hover:text-[#111111] cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Add suggested next step</span>
@@ -1382,7 +1460,7 @@ export function ProjectDetail({
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor="feedback-next-step"
-                      className="text-xs font-medium text-[#111827]"
+                      className="text-xs font-semibold text-[#111111]"
                     >
                       One Suggested Next Step (Optional)
                     </label>
@@ -1392,7 +1470,7 @@ export function ProjectDetail({
                         setShowNextStep(false);
                         setNextStep('');
                       }}
-                      className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                      className="text-xs text-[#7B7058] hover:text-[#111111] cursor-pointer"
                     >
                       Remove
                     </button>
@@ -1403,24 +1481,19 @@ export function ProjectDetail({
                     value={nextStep}
                     onChange={(e) => setNextStep(e.target.value)}
                     placeholder="Suggest one concrete change the creator could try next..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
+                    className="w-full px-4 py-2.5 rounded-2xl bg-[#F5E9C8]/55 border border-[#DFCE9F] text-[14px] leading-relaxed text-[#2F2A20] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111] resize-none"
                   />
                 </div>
               )
             )}
 
-            {formError && <p className="text-xs text-[#EF4444] font-medium">{formError}</p>}
+            {formError && <p className="text-xs text-[#B91C1C] font-medium">{formError}</p>}
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-[#6B7280] truncate">
-                {currentUser
-                  ? `Posting as ${currentUser.name}`
-                  : 'Sign in required to post'}
-              </span>
+            <div className="pt-1 space-y-2">
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-full px-5 py-3 text-sm font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {currentUser
                   ? submitting
@@ -1430,6 +1503,11 @@ export function ProjectDetail({
                     : 'Submit Feedback'
                   : 'Sign In to Submit'}
               </button>
+              <div className="text-xs text-[#7B7058] text-center truncate">
+                {currentUser
+                  ? `Posting as ${currentUser.name}`
+                  : 'Sign in required to post'}
+              </div>
             </div>
           </form>
 
@@ -1437,11 +1515,11 @@ export function ProjectDetail({
           <section className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2.5">
-                <h2 className="text-sm font-semibold text-[#111827] tabular-nums">
+                <h2 className="font-display text-base font-semibold text-[#111111] tracking-tight tabular-nums">
                   Feedback &amp; Comments ({projectFeedback.filter((f) => !f.hidden).length})
                 </h2>
                 {isCreator && unmarkedCount > 0 && (
-                  <span className="text-xs font-medium text-[#4F46E5] tabular-nums">
+                  <span className="text-xs font-semibold text-[#D96B43] tabular-nums">
                     · {unmarkedCount} to mark
                   </span>
                 )}
@@ -1450,7 +1528,7 @@ export function ProjectDetail({
                 <button
                   type="button"
                   onClick={() => setShowHidden((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#5E543E] hover:text-[#111111] cursor-pointer"
                 >
                   {showHidden ? (
                     <EyeOff className="w-3.5 h-3.5" />
@@ -1467,11 +1545,11 @@ export function ProjectDetail({
             </div>
 
             {visibleFeedback.length === 0 ? (
-              <div className="bg-white rounded-2xl p-6 text-center border border-[#E5E7EB]">
-                <p className="text-sm font-medium text-[#111827]">
+              <div className="bg-[#FBF5E3] rounded-[26px] p-6 text-center border border-[#E2D4AE]">
+                <p className="font-display text-base font-semibold text-[#111111]">
                   No reviews yet
                 </p>
-                <p className="text-xs text-[#6B7280] mt-1">
+                <p className="text-xs text-[#7B7058] mt-1">
                   {isCreator
                     ? 'Helpful reviews can be marked right here once reviewers respond.'
                     : 'Be the first to answer the question above.'}
@@ -1516,16 +1594,16 @@ export function ProjectDetail({
                     onMouseLeave={() => {
                       if (pinNumber) setActiveFeedbackId(null);
                     }}
-                    className={`bg-white rounded-2xl p-4 sm:p-5 border transition-colors space-y-3 ${
+                    className={`bg-[#FBF5E3] rounded-[26px] p-5 border transition-colors space-y-3 ${
                       fb.hidden
-                        ? 'opacity-65 border-[#E5E7EB]'
+                        ? 'opacity-65 border-[#E2D4AE]'
                         : isHighlighted
-                        ? 'border-[#4F46E5] ring-2 ring-[#4F46E5]/20'
+                        ? 'border-[#111111]'
                         : fb.mark === 'improved'
-                        ? 'border-[#10B981]/50'
+                        ? 'border-[#2E6F4E]'
                         : isAuthorComment
-                        ? 'bg-[#F8F9FA]/70 border-[#E5E7EB]'
-                        : 'border-[#E5E7EB]'
+                        ? 'bg-[#EFE3C2]/65 border-[#DFCE9F]'
+                        : 'border-[#E2D4AE]'
                     }`}
                   >
                     {/* Reviewer / Author header */}
@@ -1540,9 +1618,9 @@ export function ProjectDetail({
                                   activeFeedbackId === fb.id ? null : fb.id
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#4F46E5] text-white text-[11px] font-bold font-mono tabular-nums cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D96B43] hover:bg-[#C85A32] text-white text-[11px] font-bold font-mono tabular-nums cursor-pointer transition-colors"
                             >
-                              <MapPin className="w-2.5 h-2.5" aria-hidden="true" />
+                              <MapPin className="w-2.5 h-2.5" strokeWidth={2.2} aria-hidden="true" />
                               <span>#{pinNumber}</span>
                             </button>
                           )}
@@ -1550,13 +1628,13 @@ export function ProjectDetail({
                             <button
                               type="button"
                               onClick={() => onOpenProfile(reviewer.id)}
-                              className="text-sm font-semibold text-[#111827] hover:underline cursor-pointer"
+                              className="text-sm font-bold text-[#111111] hover:underline cursor-pointer"
                             >
                               {reviewer.name}
                             </button>
                           )}
                           {isAuthorComment ? (
-                            <span className="text-[11px] font-semibold text-[#4338CA] bg-[#EEF2FF] px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-semibold text-[#111111] bg-[#EFE3C2] border border-[#DFCE9F] px-2.5 py-0.5 rounded-full">
                               Author
                             </span>
                           ) : (
@@ -1568,19 +1646,19 @@ export function ProjectDetail({
                                 />
                               )}
                               {summary?.isFoundingReviewer && (
-                                <span className="text-[11px] font-semibold text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded-full">
+                                <span className="text-[11px] font-semibold text-[#784708] bg-[#F4DFB0] border border-[#E5C98B] px-2.5 py-0.5 rounded-full">
                                   Founding
                                 </span>
                               )}
                             </>
                           )}
                         </div>
-                        <div className="text-xs text-[#6B7280] mt-0.5 tabular-nums">
+                        <div className="text-xs text-[#7B7058] mt-1 tabular-nums">
                           {formatShortDate(fb.createdAt)}
                           {fb.hidden && ' · Hidden'}
                           {fb.checkedByTeam && (
                             <span
-                              className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#6B7280] bg-[#F3F4F6]"
+                              className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold text-[#4A4231] bg-[#E8DCBA] border border-[#D8C9A2]"
                               title="Demo feedback written and checked by the Show Your Work team"
                             >
                               Checked by team
@@ -1591,13 +1669,13 @@ export function ProjectDetail({
 
                       {/* Verified Creator Mark Badge */}
                       {fb.mark === 'improved' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#10B981] text-white whitespace-nowrap shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#DCE8DC] border border-[#C2D6C3] text-[#1B4D32] whitespace-nowrap shrink-0">
                           <Sparkles className="w-3 h-3" aria-hidden="true" />
                           <span>Improved My Work · +2 pts</span>
                         </span>
                       )}
                       {fb.mark === 'helpful' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F3F4F6] text-[#374151] border border-[#D1D5DB] whitespace-nowrap shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#E8DCBA] border border-[#D8C9A2] text-[#4A4231] whitespace-nowrap shrink-0">
                           <Check className="w-3 h-3" aria-hidden="true" />
                           <span>Was Helpful · +1 pt</span>
                         </span>
@@ -1606,29 +1684,33 @@ export function ProjectDetail({
 
                     {/* Critique / Comment Body with Safe Highlighted @Mentions */}
                     {fb.body && (
-                      <p className="text-sm text-[#111827] leading-relaxed whitespace-pre-line break-words">
+                      <p className="text-[15px] text-[#2F2A20] leading-[1.65] whitespace-pre-line break-words">
                         {renderTextWithMentions(fb.body, users, onOpenProfile)}
                       </p>
                     )}
 
                     {/* Suggested Next Step (only for reviewer feedback) */}
                     {!isAuthorComment && fb.nextStep && (
-                      <div className="rounded-xl bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-[#111827] leading-relaxed break-words">
-                        <span className="font-semibold">
-                          Next step:{' '}
+                      <div className="rounded-2xl bg-[#EFE3C2]/65 px-4 py-3 text-[14px] text-[#2F2A20] leading-relaxed break-words flex items-start gap-2.5">
+                        <span className="inline-flex flex-col items-center pt-1 shrink-0" aria-hidden="true">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#111111]" />
+                          <span className="w-[1px] h-4 bg-[#111111]/60" />
                         </span>
-                        <span className="text-[#4B5563]">{fb.nextStep}</span>
+                        <div>
+                          <span className="font-semibold text-[#111111]">Next step: </span>
+                          <span className="text-[#3F392C]">{fb.nextStep}</span>
+                        </div>
                       </div>
                     )}
 
                     {/* Creator's Mark Action Buttons (PRD Spec: Outline Was Helpful + Solid Emerald Improved My Work) */}
                     {canCreatorMark && (
-                      <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center gap-2">
+                      <div className="pt-3 border-t border-[#E2D4AE] flex flex-wrap items-center gap-2.5">
                         <button
                           type="button"
                           disabled={markingId === fb.id}
                           onClick={() => handleMark(fb.id, 'helpful')}
-                          className="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-white text-[#374151] border border-[#D1D5DB] hover:bg-[#F9FAFB] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="px-4 py-1.5 text-xs font-semibold rounded-full bg-[#DFE8EE]/85 text-[#1E3A5F] border border-[#C7D6E0] hover:bg-[#D1DEE8] hover:border-[#1E3A5F] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           Was Helpful (+1 pt)
                         </button>
@@ -1636,7 +1718,7 @@ export function ProjectDetail({
                           type="button"
                           disabled={markingId === fb.id}
                           onClick={() => handleMark(fb.id, 'improved')}
-                          className="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#10B981] text-white hover:bg-[#059669] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="px-4 py-1.5 text-xs font-semibold rounded-full bg-[#2E6F4E] text-white hover:bg-[#23573D] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           Improved My Work (+2 pts)
                         </button>
@@ -1644,13 +1726,13 @@ export function ProjectDetail({
                     )}
 
                     {/* Compact Footer Controls */}
-                    <div className="pt-1 flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7280]">
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-3 text-xs text-[#7B7058]">
                       <div className="flex items-center gap-3">
                         {reviewer && reviewer.id !== currentUser?.id && (
                           <button
                             type="button"
                             onClick={() => handleReplyToUser(reviewer)}
-                            className="inline-flex items-center gap-1 hover:text-[#4F46E5] font-medium cursor-pointer"
+                            className="inline-flex items-center gap-1 hover:text-[#111111] font-medium cursor-pointer"
                           >
                             <AtSign className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Reply</span>
@@ -1661,7 +1743,7 @@ export function ProjectDetail({
                           <button
                             type="button"
                             onClick={() => onToggleHide(fb.id, !fb.hidden)}
-                            className="inline-flex items-center gap-1 hover:text-[#111827] cursor-pointer"
+                            className="inline-flex items-center gap-1 hover:text-[#111111] cursor-pointer"
                           >
                             {fb.hidden ? (
                               <>
@@ -1688,7 +1770,7 @@ export function ProjectDetail({
                                 : onOpenAuthModal()
                             }
                             disabled={alreadyReported}
-                            className="inline-flex items-center gap-1 text-[#EF4444] hover:opacity-80 disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[#B91C1C] hover:opacity-80 disabled:opacity-50 cursor-pointer"
                           >
                             <Flag className="w-3 h-3" />
                             <span>
@@ -1703,7 +1785,7 @@ export function ProjectDetail({
                           type="button"
                           disabled={markingId === fb.id}
                           onClick={() => handleMark(fb.id, null)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#6B7280] hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#7B7058] hover:text-[#111111] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           <RotateCcw className="w-3 h-3" aria-hidden="true" />
                           <span>Undo mark</span>
@@ -1713,14 +1795,14 @@ export function ProjectDetail({
 
                     {/* Inline Report Picker */}
                     {reportingId === fb.id && (
-                      <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] space-y-2">
-                        <label className="block text-xs font-medium text-[#111827]">
+                      <div className="p-3.5 rounded-2xl bg-[#FBF0EC] border border-[#E8BEB0] space-y-2">
+                        <label className="block text-xs font-semibold text-[#111111]">
                           Reason for report
                         </label>
                         <select
                           value={reportReason}
                           onChange={(e) => setReportReason(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] text-xs bg-white text-[#111827]"
+                          className="w-full px-3 py-1.5 rounded-full border border-[#DFCE9F] text-xs bg-white text-[#111111]"
                         >
                           <option value="Generic praise or off-topic">
                             Generic praise or off-topic
@@ -1736,14 +1818,14 @@ export function ProjectDetail({
                           <button
                             type="button"
                             onClick={() => setReportingId(null)}
-                            className="px-2.5 py-1 text-xs text-[#6B7280] cursor-pointer"
+                            className="px-3 py-1 text-xs text-[#5E543E] cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => handleReportSubmit(fb.id)}
-                            className="px-3 py-1 text-xs font-semibold text-white bg-[#EF4444] rounded-lg cursor-pointer"
+                            className="px-3.5 py-1 text-xs font-semibold text-white bg-[#B91C1C] rounded-full cursor-pointer"
                           >
                             Submit Report
                           </button>
@@ -1761,7 +1843,7 @@ export function ProjectDetail({
       {/* Fullscreen Image Lightbox */}
       {lightboxSrc && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4 sm:p-8"
+          className="fixed inset-0 z-50 bg-[#171511]/90 flex items-center justify-center p-4 sm:p-8"
           onClick={() => setLightboxSrc(null)}
           role="dialog"
           aria-modal="true"
@@ -1770,7 +1852,7 @@ export function ProjectDetail({
             type="button"
             onClick={() => setLightboxSrc(null)}
             aria-label="Close fullscreen view"
-            className="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white hover:bg-white/25 inline-flex items-center justify-center cursor-pointer z-20"
           >
             <X className="w-5 h-5" />
           </button>
@@ -1779,29 +1861,29 @@ export function ProjectDetail({
             alt={project.title}
             referrerPolicy="no-referrer"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-full rounded-xl object-contain shadow-2xl"
+            className="max-w-full max-h-[88vh] rounded-2xl object-contain block"
           />
         </div>
       )}
       {confirmingDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171511]/50 backdrop-blur-[2px] p-0 sm:p-4"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="delete-project-title"
           aria-describedby="delete-project-desc"
         >
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-[#E5E7EB] space-y-4">
+          <div className="bg-[#FBF5E3] rounded-t-[26px] sm:rounded-[26px] max-w-md w-full p-5 sm:p-6 shadow-xl border border-[#E2D4AE] space-y-4">
             <div>
-              <h2 id="delete-project-title" className="text-lg font-bold text-[#111827] tracking-tight">
+              <h2 id="delete-project-title" className="font-display text-lg font-semibold text-[#111111] tracking-tight">
                 Delete “{project.title}”?
               </h2>
-              <p id="delete-project-desc" className="text-sm text-[#6B7280] mt-1.5">
+              <p id="delete-project-desc" className="text-sm text-[#5E543E] mt-1.5">
                 This removes the project for everyone. Reviewers keep the points they earned from it.
               </p>
             </div>
             {deleteError && (
-              <p role="alert" className="text-sm text-[#EF4444]">
+              <p role="alert" className="text-sm text-[#B91C1C] font-medium">
                 {deleteError}
               </p>
             )}
@@ -1810,7 +1892,7 @@ export function ProjectDetail({
                 type="button"
                 disabled={deleting}
                 onClick={() => setConfirmingDelete(false)}
-                className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 text-sm font-semibold rounded-full text-[#111111] bg-[#F5E9C8] border border-[#D4C49B] hover:border-[#111111] disabled:opacity-50 cursor-pointer"
                 autoFocus
               >
                 Cancel
@@ -1819,7 +1901,7 @@ export function ProjectDetail({
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#EF4444] rounded-full hover:bg-[#DC2626] disabled:opacity-50 cursor-pointer"
+                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#B91C1C] rounded-full hover:bg-[#991B1B] disabled:opacity-50 cursor-pointer"
               >
                 {deleting ? 'Deleting...' : 'Delete project'}
               </button>
