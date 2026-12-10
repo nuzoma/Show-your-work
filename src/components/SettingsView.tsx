@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, LogOut } from 'lucide-react';
+import { ChevronLeft, Check, LogOut } from 'lucide-react';
 import { CRAFTS, Craft, Feedback, Project, User } from '../types';
 
 const AVATAR_SWATCHES = [
@@ -109,17 +109,19 @@ export function SettingsView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+        className="inline-flex items-center gap-2.5 text-sm font-medium text-[#3F392C] hover:text-[#111111] cursor-pointer group"
       >
-        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span className="w-10 h-10 rounded-full bg-[#EADCB8] group-hover:bg-[#DFCE9F] text-[#111111] inline-flex items-center justify-center transition-colors">
+          <ChevronLeft className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
+        </span>
         <span>Back to Feed</span>
       </button>
 
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+        <h1 className="font-display text-3xl sm:text-4xl font-medium text-[#111111] tracking-[-0.025em]">
           Profile &amp; Account Settings
         </h1>
-        <p className="text-sm text-[#6B7280] mt-1">
+        <p className="text-sm text-[#5E543E] mt-1">
           Update how your name, role, and bio appear on your projects and reviewer credential page.
         </p>
       </div>
@@ -127,11 +129,11 @@ export function SettingsView({
       {/* Edit Public Profile */}
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl p-6 border border-[#E5E7EB] space-y-5"
+        className="bg-[#FBF5E3] rounded-[28px] p-6 sm:p-7 border border-[#E2D4AE] space-y-5"
       >
         <div className="flex items-center gap-4">
           <span
-            className="w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-bold shrink-0"
+            className="w-14 h-14 rounded-full border border-[#DFCE9F] flex items-center justify-center font-display text-lg font-semibold shrink-0"
             style={{ backgroundColor: avatarBg, color: avatarText }}
           >
             {name
@@ -143,7 +145,7 @@ export function SettingsView({
               .toUpperCase() || currentUser.avatarInitials}
           </span>
           <div>
-            <div className="text-xs font-medium text-[#6B7280] mb-2">
+            <div className="text-xs font-semibold text-[#7B7058] mb-2">
               Avatar Color
             </div>
             <div className="flex items-center gap-2">
@@ -160,8 +162,8 @@ export function SettingsView({
                     }}
                     className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
                       selected
-                        ? 'border-[#4F46E5] scale-110'
-                        : 'border-transparent hover:scale-105'
+                        ? 'border-[#111111] scale-110'
+                        : 'border-[#DFCE9F] hover:scale-105'
                     }`}
                     style={{ backgroundColor: swatch.bg }}
                   />
@@ -175,7 +177,7 @@ export function SettingsView({
           <div>
             <label
               htmlFor="settings-name"
-              className="block text-sm font-medium text-[#111827] mb-1"
+              className="block text-sm font-medium text-[#111111] mb-1.5"
             >
               Display Name
             </label>
@@ -184,7 +186,7 @@ export function SettingsView({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111]"
               required
             />
           </div>
@@ -192,7 +194,7 @@ export function SettingsView({
           <div>
             <label
               htmlFor="settings-role"
-              className="block text-sm font-medium text-[#111827] mb-1"
+              className="block text-sm font-medium text-[#111111] mb-1.5"
             >
               Role / Title
             </label>
@@ -202,7 +204,7 @@ export function SettingsView({
               value={role}
               onChange={(e) => setRole(e.target.value)}
               placeholder="e.g., Product Designer"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111]"
             />
           </div>
         </div>
@@ -211,7 +213,7 @@ export function SettingsView({
           <div>
             <label
               htmlFor="settings-email"
-              className="block text-sm font-medium text-[#111827] mb-1"
+              className="block text-sm font-medium text-[#111111] mb-1.5"
             >
               Email for Achievement Alerts
             </label>
@@ -221,14 +223,14 @@ export function SettingsView({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@domain.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111]"
             />
           </div>
 
           <div>
             <label
               htmlFor="settings-craft"
-              className="block text-sm font-medium text-[#111827] mb-1"
+              className="block text-sm font-medium text-[#111111] mb-1.5"
             >
               Primary Craft
             </label>
@@ -236,7 +238,7 @@ export function SettingsView({
               id="settings-craft"
               value={primaryCraft}
               onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111]"
             >
               {CRAFTS.map((c) => (
                 <option key={c} value={c}>
@@ -247,12 +249,12 @@ export function SettingsView({
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 text-sm text-[#374151] cursor-pointer select-none">
+        <label className="flex items-start gap-2.5 text-sm text-[#3F392C] cursor-pointer select-none">
           <input
             type="checkbox"
             checked={emailNotifications}
             onChange={(e) => setEmailNotifications(e.target.checked)}
-            className="mt-0.5 w-4 h-4 rounded border-[#D1D5DB] text-[#4F46E5] focus:ring-[#4F46E5]"
+            className="mt-0.5 w-4 h-4 rounded border-[#DFCE9F] accent-[#111111]"
           />
           <span>
             Send me an email when I unlock a new reviewer achievement or tier badge.
@@ -262,7 +264,7 @@ export function SettingsView({
         <div>
           <label
             htmlFor="settings-bio"
-            className="block text-sm font-medium text-[#111827] mb-1"
+            className="block text-sm font-medium text-[#111111] mb-1.5"
           >
             Bio
           </label>
@@ -271,27 +273,27 @@ export function SettingsView({
             rows={3}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
+            className="w-full px-4 py-3 rounded-2xl bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111] resize-none"
           />
         </div>
 
-        {error && <p className="text-sm text-[#EF4444]">{error}</p>}
+        {error && <p className="text-sm text-[#B91C1C]">{error}</p>}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5E7EB]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E2D4AE]">
           {savedNotice ? (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#10B981]">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1B4D32]">
               <Check className="w-4 h-4" />
               <span>Changes saved</span>
             </span>
           ) : (
-            <span className="text-xs text-[#6B7280]">
+            <span className="text-xs text-[#7B7058]">
               Your profile is public to help creators trust your critique.
             </span>
           )}
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+            className="px-6 py-2.5 text-sm font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 cursor-pointer transition-colors"
           >
             {saving ? 'Saving...' : 'Save Profile'}
           </button>
@@ -299,18 +301,18 @@ export function SettingsView({
       </form>
 
       {/* Hidden Comments Moderation Manager */}
-      <section className="bg-white rounded-2xl p-6 border border-[#E5E7EB] space-y-4">
+      <section className="bg-[#FBF5E3] rounded-[28px] p-6 sm:p-7 border border-[#E2D4AE] space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-[#111827]">
+          <h2 className="font-display text-lg font-semibold text-[#111111] tracking-tight">
             Hidden Comments on Your Projects
           </h2>
-          <p className="text-xs text-[#6B7280] mt-0.5">
+          <p className="text-xs text-[#7B7058] mt-0.5">
             Comments you hid on your own projects appear here if you ever want to restore them.
           </p>
         </div>
 
         {hiddenCommentsOnMyProjects.length === 0 ? (
-          <p className="text-sm text-[#6B7280]">
+          <p className="text-sm text-[#5E543E]">
             You haven’t hidden any comments.
           </p>
         ) : (
@@ -321,29 +323,29 @@ export function SettingsView({
               return (
                 <div
                   key={fb.id}
-                  className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4"
+                  className="p-4 rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F] flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-[#111827]">
+                    <div className="text-xs font-medium text-[#111111]">
                       {reviewer?.name || 'Reviewer'} on{' '}
                       {project && (
                         <button
                           type="button"
                           onClick={() => onOpenProject(project.id)}
-                          className="text-[#4F46E5] hover:underline cursor-pointer"
+                          className="text-[#111111] underline underline-offset-2 hover:opacity-75 cursor-pointer"
                         >
                           {project.title}
                         </button>
                       )}
                     </div>
-                    <p className="text-sm text-[#6B7280] mt-1 line-clamp-2">
+                    <p className="text-sm text-[#5E543E] mt-1 line-clamp-2">
                       {fb.body}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onUnhideFeedback(fb.id)}
-                    className="px-3 py-1.5 text-xs font-semibold text-[#111827] bg-white border border-[#E5E7EB] rounded-full hover:bg-[#F8F9FA] shrink-0 cursor-pointer"
+                    className="px-4 py-1.5 text-xs font-semibold text-[#111111] bg-[#FBF5E3] border border-[#DFCE9F] rounded-full hover:border-[#111111] shrink-0 cursor-pointer transition-colors"
                   >
                     Restore
                   </button>
@@ -355,13 +357,13 @@ export function SettingsView({
       </section>
 
       {/* Account Session Actions */}
-      <section className="bg-white rounded-2xl p-6 border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section className="bg-[#FBF5E3] rounded-[28px] p-6 sm:p-7 border border-[#E2D4AE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-[#111827]">
+          <h2 className="font-display text-lg font-semibold text-[#111111] tracking-tight">
             Account Session
           </h2>
-          <p className="text-xs text-[#6B7280] mt-0.5">
-            Signed in as <strong className="text-[#111827]">{currentUser.name}</strong>
+          <p className="text-xs text-[#5E543E] mt-0.5">
+            Signed in as <strong className="text-[#111111]">{currentUser.name}</strong>
             {currentUser.email && <> ({currentUser.email})</>}. Sign out to browse as a visitor.
           </p>
         </div>
@@ -370,9 +372,9 @@ export function SettingsView({
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#EF4444] bg-[#FEE2E2]/60 hover:bg-[#FEE2E2] rounded-full cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#B91C1C] bg-[#FBF0EC] border border-[#E8BEB0] hover:bg-[#F5DCD4] rounded-full cursor-pointer whitespace-nowrap transition-colors"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
             <span>Sign Out</span>
           </button>
         </div>
