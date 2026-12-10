@@ -46,7 +46,7 @@ interface AuthModalProps {
 export const MIN_PASSWORD_LENGTH = 8;
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]';
+  'w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]';
 
 export function AuthModal({
   currentUser,
@@ -117,17 +117,17 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171511]/45 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-xl border border-[#E5E7EB]">
-        <div className="px-4 py-4 sm:px-6 border-b border-[#E5E7EB] flex items-start justify-between gap-4 shrink-0">
+      <div className="bg-[#FBF5E3] rounded-t-[28px] sm:rounded-[28px] max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden border border-[#DFCE9F]">
+        <div className="px-5 py-4 sm:px-6 border-b border-[#E2D4AE] flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h2
               id="auth-modal-title"
-              className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
+              className="font-display text-lg sm:text-xl font-medium text-[#111111] tracking-tight"
             >
               {currentUser
                 ? 'Your account'
@@ -137,7 +137,7 @@ export function AuthModal({
                 ? 'Log in to Show Your Work'
                 : 'Create your account'}
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
+            <p className="text-xs sm:text-sm text-[#5E543E] mt-1">
               {forgot && !currentUser
                 ? "Enter your account email and we'll send you a link to choose a new password."
                 : 'Sign in to post projects, leave structured critique, or mark helpful feedback.'}
@@ -147,18 +147,18 @@ export function AuthModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full bg-[#EADCB8] hover:bg-[#DFCE9F] text-[#111111] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={2} />
           </button>
         </div>
 
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1">
           {currentUser ? (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-xl border border-[#4F46E5] bg-[#EEF2FF]/60 flex items-center gap-3">
+              <div className="p-3.5 rounded-2xl border border-[#111111] bg-[#EFE3C2]/75 flex items-center gap-3">
                 <span
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0"
+                  className="w-10 h-10 rounded-full border border-[#DFCE9F] flex items-center justify-center text-sm font-bold shrink-0"
                   style={{
                     backgroundColor: currentUser.avatarBg,
                     color: currentUser.avatarText,
@@ -168,26 +168,26 @@ export function AuthModal({
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[#111827] text-sm truncate">
+                    <span className="font-semibold text-[#111111] text-sm truncate">
                       {currentUser.name}
                     </span>
-                    <CheckCircle2 className="w-4 h-4 text-[#4F46E5] shrink-0" aria-hidden="true" />
+                    <CheckCircle2 className="w-4 h-4 text-[#2E6F4E] shrink-0" strokeWidth={2} aria-hidden="true" />
                   </div>
-                  <p className="text-xs text-[#6B7280] truncate">
+                  <p className="text-xs text-[#5E543E] truncate">
                     {currentUser.email || `${currentUser.role} · ${currentUser.primaryCraft}`}
                   </p>
                 </div>
               </div>
-              <div className="flex justify-end">
+              <div className="pt-3 border-t border-[#E2D4AE] flex justify-end">
                 <button
                   type="button"
                   onClick={() => {
                     onSignOut();
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#EF4444] hover:bg-[#FEE2E2]/60 px-3 py-1.5 rounded-lg cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#A94438] hover:bg-[#A94438]/10 px-4 py-2 rounded-full cursor-pointer transition-colors"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-4 h-4" strokeWidth={2} />
                   <span>Sign Out</span>
                 </button>
               </div>
@@ -203,16 +203,16 @@ export function AuthModal({
             />
           ) : (
             <>
-              <div className="flex items-center gap-1 p-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl mb-5">
+              <div className="flex items-center gap-1 p-1 bg-[#EFE3C2] border border-[#DFCE9F] rounded-full mb-5">
                 {(['login', 'signup'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => switchTab(t)}
-                    className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       tab === t
-                        ? 'bg-white text-[#111827] shadow-xs'
-                        : 'text-[#6B7280] hover:text-[#111827]'
+                        ? 'bg-[#FBF5E3] text-[#111111] border border-[#DFCE9F]'
+                        : 'text-[#5E543E] hover:text-[#111111]'
                     }`}
                   >
                     {t === 'login' ? 'Log In' : 'Sign Up'}
@@ -223,7 +223,7 @@ export function AuthModal({
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 {tab === 'signup' && (
                   <div>
-                    <label htmlFor="auth-name" className="block text-sm font-medium text-[#111827] mb-1">
+                    <label htmlFor="auth-name" className="block text-sm font-medium text-[#111111] mb-1.5">
                       Full Name
                     </label>
                     <input
@@ -241,7 +241,7 @@ export function AuthModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="auth-email" className="block text-sm font-medium text-[#111827] mb-1">
+                    <label htmlFor="auth-email" className="block text-sm font-medium text-[#111111] mb-1.5">
                       Email
                     </label>
                     <input
@@ -256,8 +256,8 @@ export function AuthModal({
                     />
                   </div>
                   <div>
-                    <div className="flex items-baseline justify-between gap-2 mb-1">
-                      <label htmlFor="auth-password" className="block text-sm font-medium text-[#111827]">
+                    <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                      <label htmlFor="auth-password" className="block text-sm font-medium text-[#111111]">
                         Password
                       </label>
                       {tab === 'login' && (
@@ -267,7 +267,7 @@ export function AuthModal({
                             setForgot(true);
                             setError('');
                           }}
-                          className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                          className="text-xs font-medium text-[#111111] underline underline-offset-4 hover:opacity-75 cursor-pointer"
                         >
                           Forgot password?
                         </button>
@@ -288,7 +288,7 @@ export function AuthModal({
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label htmlFor="auth-role" className="block text-sm font-medium text-[#111827] mb-1">
+                        <label htmlFor="auth-role" className="block text-sm font-medium text-[#111111] mb-1.5">
                           Role
                         </label>
                         <input
@@ -301,14 +301,14 @@ export function AuthModal({
                         />
                       </div>
                       <div>
-                        <label htmlFor="auth-craft" className="block text-sm font-medium text-[#111827] mb-1">
+                        <label htmlFor="auth-craft" className="block text-sm font-medium text-[#111111] mb-1.5">
                           Primary Craft
                         </label>
                         <select
                           id="auth-craft"
                           value={primaryCraft}
                           onChange={(e) => setPrimaryCraft(e.target.value as Craft)}
-                          className={`${INPUT_CLASS} bg-white`}
+                          className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111]"
                         >
                           {CRAFTS.map((c) => (
                             <option key={c} value={c}>
@@ -320,7 +320,7 @@ export function AuthModal({
                     </div>
 
                     <div>
-                      <label htmlFor="auth-bio" className="block text-sm font-medium text-[#111827] mb-1">
+                      <label htmlFor="auth-bio" className="block text-sm font-medium text-[#111111] mb-1.5">
                         Short Bio
                       </label>
                       <textarea
@@ -329,14 +329,14 @@ export function AuthModal({
                         value={bio}
                         onChange={(e) => setBio(e.target.value)}
                         placeholder="What do you design, write, or build?"
-                        className={`${INPUT_CLASS} resize-none`}
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111] resize-none"
                       />
                     </div>
                   </>
                 )}
 
                 {error && (
-                  <p role="alert" className="text-sm text-[#EF4444]">
+                  <p role="alert" className="text-sm text-[#A94438]">
                     {error}
                   </p>
                 )}
@@ -345,22 +345,22 @@ export function AuthModal({
                   <button
                     type="button"
                     onClick={() => switchTab(tab === 'login' ? 'signup' : 'login')}
-                    className="text-xs sm:text-sm font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                    className="text-xs sm:text-sm font-medium text-[#111111] underline underline-offset-4 hover:opacity-75 cursor-pointer"
                   >
                     {tab === 'login' ? 'New here? Sign up' : 'Have an account? Log in'}
                   </button>
-                  <div className="flex gap-3">
+                  <div className="flex justify-end gap-3 pt-2">
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                      className="px-4 py-2 text-sm font-medium text-[#5E543E] hover:text-[#111111] cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+                      className="px-6 py-2.5 text-sm font-medium text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 cursor-pointer transition-colors"
                     >
                       {submitting
                         ? tab === 'login'
@@ -419,19 +419,19 @@ function ForgotPasswordForm({
       <div className="space-y-4">
         <div
           role="status"
-          className="p-3.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] text-sm text-[#065F46] flex gap-2.5"
+          className="p-3.5 rounded-2xl border border-[#C2D6C3] bg-[#DCE8DC] text-sm text-[#1B4D32] flex gap-2.5"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{sentMessage}</span>
         </div>
-        <p className="text-xs text-[#6B7280]">
+        <p className="text-xs text-[#7B7058]">
           No email after a few minutes? Check your spam folder, or ask for a new link.
         </p>
         <div className="flex justify-end">
           <button
             type="button"
             onClick={onBack}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] cursor-pointer"
           >
             Back to log in
           </button>
@@ -443,7 +443,7 @@ function ForgotPasswordForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div>
-        <label htmlFor="forgot-email" className="block text-sm font-medium text-[#111827] mb-1">
+        <label htmlFor="forgot-email" className="block text-sm font-medium text-[#111111] mb-1.5">
           Email
         </label>
         <input
@@ -459,7 +459,7 @@ function ForgotPasswordForm({
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-[#EF4444]">
+        <p role="alert" className="text-sm text-[#A94438]">
           {error}
         </p>
       )}
@@ -468,14 +468,14 @@ function ForgotPasswordForm({
         <button
           type="button"
           onClick={onBack}
-          className="text-xs sm:text-sm font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+          className="text-xs sm:text-sm font-medium text-[#111111] underline underline-offset-4 hover:opacity-75 cursor-pointer"
         >
           Back to log in
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+          className="px-5 py-2.5 text-sm font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 cursor-pointer"
         >
           {submitting ? 'Sending...' : 'Send reset link'}
         </button>
@@ -531,34 +531,34 @@ const CRAFT_POST_PROMPTS: Record<
     titlePlaceholder: 'e.g., Onboarding Checklist Redesign',
     questionLabel: 'Specific UX Question for Reviewers',
     questionPlaceholder:
-      'e.g., Is the primary call-to-action obvious on first glance, or does the secondary option compete?',
+      'Is the main action obvious?',
     contextLabel: 'User Flow, Screen Goals & Constraints',
     contextPlaceholder:
       'Explain who uses this screen, what task they are trying to complete, and any layout constraints.',
     visualLabel: 'Screen Mockup or Interface Image',
     linkLabel: 'Figma or Prototype Link (Optional)',
-    linkPlaceholder: 'https://figma.com/file/...',
+    linkPlaceholder: 'Figma or prototype link (optional)',
   },
   'Product Writing': {
     titlePlaceholder: 'e.g., Billing Failure Microcopy & Help Doc',
     questionLabel: 'Specific Editorial Question for Reviewers',
     questionPlaceholder:
-      'e.g., Does this copy explain the next step clearly without sounding robotic?',
+      'Does this copy explain the next step clearly?',
     contextLabel: 'Reader Audience, Tone & Goals',
     contextPlaceholder:
-      'Describe who is reading this copy, what action they need to take, and the voice you aimed for.',
+      'Describe who is reading this copy, what action they need to take, and the tone you aimed for.',
     visualLabel: 'Optional Cover Image or Layout Screenshot',
     linkLabel: 'Google Doc, Notion, or Published Article Link (Optional)',
-    linkPlaceholder: 'https://notion.so/...',
+    linkPlaceholder: 'Google Doc, Notion, or article URL (optional)',
   },
   'Frontend Dev': {
     titlePlaceholder: 'e.g., Keyboard-Accessible Data Table',
     questionLabel: 'Specific Engineering Question for Reviewers',
     questionPlaceholder:
-      'e.g., Does this state hook handle race conditions cleanly, or is there a simpler pattern?',
+      'Does this state hook handle edge cases cleanly?',
     contextLabel: 'Architecture, Stack & Trade-offs',
     contextPlaceholder:
-      'Share your framework, performance or accessibility constraints, and what edge cases to check.',
+      'Share your stack, performance or accessibility constraints, and trade-offs you considered.',
     visualLabel: 'Optional UI Screenshot',
     linkLabel: 'GitHub Repository or Live Demo URL',
     linkPlaceholder: 'https://github.com/username/repo',
@@ -567,25 +567,25 @@ const CRAFT_POST_PROMPTS: Record<
     titlePlaceholder: 'e.g., Botanical Packaging & Stationery Suite',
     questionLabel: 'Specific Brand & Visual Question for Reviewers',
     questionPlaceholder:
-      'e.g., Does the monogram feel contemporary next to the wordmark, or too traditional?',
+      'Does the mark feel distinct and legible at small sizes?',
     contextLabel: 'Brand Positioning & Material Context',
     contextPlaceholder:
-      'Describe the brand personality, target customer, and where this identity will appear.',
+      'Describe the brand positioning, target customer, and where this identity will appear.',
     visualLabel: 'Identity Board or Packaging Image',
     linkLabel: 'Brand Guidelines or Case Study Link (Optional)',
-    linkPlaceholder: 'https://...',
+    linkPlaceholder: 'Brand guidelines or case study URL (optional)',
   },
   Illustration: {
     titlePlaceholder: 'e.g., Spot Illustration Series for Empty States',
     questionLabel: 'Specific Composition & Style Question for Reviewers',
     questionPlaceholder:
-      'e.g., Does the focal character read clearly at small card sizes, or is the background too busy?',
+      'Does the focal character read clearly at card size?',
     contextLabel: 'Creative Brief, Medium & Mood',
     contextPlaceholder:
-      'Share where this artwork lives, the mood you aimed to convey, and the medium or palette choices.',
+      'Share where this artwork lives, the mood you aimed to convey, and palette choices.',
     visualLabel: 'Artwork Image',
     linkLabel: 'Full-Resolution Gallery Link (Optional)',
-    linkPlaceholder: 'https://...',
+    linkPlaceholder: 'Full-resolution gallery URL (optional)',
   },
 };
 
@@ -809,22 +809,22 @@ export function PostProjectModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171511]/45 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="post-modal-title"
     >
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-xl border border-[#E5E7EB]">
+      <div className="bg-[#FBF5E3] rounded-t-[28px] sm:rounded-[28px] max-w-xl w-full max-h-[92dvh] flex flex-col overflow-hidden border border-[#DFCE9F]">
         {/* Sticky Modal Header */}
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-[#E5E7EB] flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 sm:px-6 border-b border-[#E2D4AE] flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h2
               id="post-modal-title"
-              className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
+              className="font-display text-lg sm:text-xl font-medium text-[#111111] tracking-tight"
             >
               Show Your Finished Work
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B7280] mt-0.5">
+            <p className="text-xs sm:text-sm text-[#5E543E] mt-1">
               Fields adapt to {craft}. Pin one concrete question for reviewers.
             </p>
           </div>
@@ -832,9 +832,9 @@ export function PostProjectModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full bg-[#EADCB8] hover:bg-[#DFCE9F] text-[#111111] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={2} />
           </button>
         </div>
 
@@ -842,13 +842,13 @@ export function PostProjectModal({
         <form
           id="post-project-form"
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-4 min-w-0"
+          className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 space-y-5 min-w-0"
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="sm:col-span-2 min-w-0">
               <label
                 htmlFor="proj-title"
-                className="block text-sm font-medium text-[#111827] mb-1"
+                className="block text-sm font-medium text-[#111111] mb-1.5"
               >
                 Project Title
               </label>
@@ -858,7 +858,7 @@ export function PostProjectModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={craftPrompts.titlePlaceholder}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]"
                 required
               />
             </div>
@@ -866,7 +866,7 @@ export function PostProjectModal({
             <div className="min-w-0">
               <label
                 htmlFor="proj-craft"
-                className="block text-sm font-medium text-[#111827] mb-1"
+                className="block text-sm font-medium text-[#111111] mb-1.5"
               >
                 Craft Category
               </label>
@@ -874,7 +874,7 @@ export function PostProjectModal({
                 id="proj-craft"
                 value={craft}
                 onChange={(e) => handleCraftChange(e.target.value as Craft)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] focus:bg-white focus:outline-none focus:border-[#111111]"
               >
                 {CRAFTS.map((c) => (
                   <option key={c} value={c}>
@@ -888,7 +888,7 @@ export function PostProjectModal({
           <div>
             <label
               htmlFor="proj-question"
-              className="block text-sm font-medium text-[#111827] mb-1"
+              className="block text-sm font-medium text-[#111111] mb-1.5"
             >
               {dynamicQuestionLabel}
             </label>
@@ -898,23 +898,23 @@ export function PostProjectModal({
               value={pinnedQuestion}
               onChange={(e) => setPinnedQuestion(e.target.value)}
               placeholder={craftPrompts.questionPlaceholder}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              className="w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]"
               required
             />
           </div>
 
           {/* Craft-Specific Primary Artifact */}
           {craft === 'Frontend Dev' && (
-            <div className="space-y-3.5 p-3.5 rounded-xl bg-[#EEF2FF]/60 border border-[#C7D2FE]">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#4338CA]">
-                <Code2 className="w-4 h-4 text-[#4338CA]" aria-hidden="true" />
+            <div className="space-y-3.5 p-4 rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#111111]">
+                <Code2 className="w-4 h-4 text-[#5E543E]" strokeWidth={2} aria-hidden="true" />
                 <span>Code &amp; Repository Details</span>
               </div>
 
               <div>
                 <label
                   htmlFor="proj-link-dev"
-                  className="block text-xs font-medium text-[#111827] mb-1"
+                  className="block text-sm font-medium text-[#111111] mb-1.5"
                 >
                   {craftPrompts.linkLabel}
                 </label>
@@ -924,14 +924,14 @@ export function PostProjectModal({
                   value={liveUrl}
                   onChange={(e) => setLiveUrl(e.target.value)}
                   placeholder={craftPrompts.linkPlaceholder}
-                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  className="w-full px-4 py-2.5 rounded-full bg-[#FBF5E3] border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="proj-code"
-                  className="block text-xs font-medium text-[#111827] mb-1"
+                  className="block text-sm font-medium text-[#111111] mb-1.5"
                 >
                   Code Snippet to Review (Optional)
                 </label>
@@ -941,23 +941,23 @@ export function PostProjectModal({
                   value={codeSnippet}
                   onChange={(e) => setCodeSnippet(e.target.value)}
                   placeholder="Paste the component, hook, or function you want critiqued..."
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] bg-white font-mono text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#FBF5E3] border border-[#DFCE9F] font-mono text-xs text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111] resize-y"
                 />
               </div>
             </div>
           )}
 
           {craft === 'Product Writing' && (
-            <div className="space-y-3.5 p-3.5 rounded-xl bg-[#DCFCE7]/50 border border-[#BBF7D0]">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#15803D]">
-                <FileText className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <div className="space-y-3.5 p-4 rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#111111]">
+                <FileText className="w-4 h-4 text-[#5E543E]" strokeWidth={2} aria-hidden="true" />
                 <span>Copy &amp; Writeup</span>
               </div>
 
               <div>
                 <label
                   htmlFor="proj-writing"
-                  className="block text-xs font-medium text-[#111827] mb-1"
+                  className="block text-sm font-medium text-[#111111] mb-1.5"
                 >
                   Writeup / Copy Excerpt
                 </label>
@@ -967,14 +967,14 @@ export function PostProjectModal({
                   value={writingExcerpt}
                   onChange={(e) => setWritingExcerpt(e.target.value)}
                   placeholder="Paste the headline, microcopy, error message, or section you want reviewers to read..."
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-y"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#FBF5E3] border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111] resize-y"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="proj-link-write"
-                  className="block text-xs font-medium text-[#111827] mb-1"
+                  className="block text-sm font-medium text-[#111111] mb-1.5"
                 >
                   {craftPrompts.linkLabel}
                 </label>
@@ -984,7 +984,7 @@ export function PostProjectModal({
                   value={liveUrl}
                   onChange={(e) => setLiveUrl(e.target.value)}
                   placeholder={craftPrompts.linkPlaceholder}
-                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  className="w-full px-4 py-2.5 rounded-full bg-[#FBF5E3] border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]"
                 />
               </div>
             </div>
@@ -994,7 +994,7 @@ export function PostProjectModal({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="proj-desc"
-                className="block text-sm font-medium text-[#111827]"
+                className="block text-sm font-medium text-[#111111]"
               >
                 {craftPrompts.contextLabel}
               </label>
@@ -1002,7 +1002,7 @@ export function PostProjectModal({
                 type="button"
                 disabled={improvingDesc}
                 onClick={handleImproveDescription}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#5E543E] hover:text-[#111111] disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{improvingDesc ? 'Improving...' : 'Improve with AI'}</span>
@@ -1014,47 +1014,47 @@ export function PostProjectModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={craftPrompts.contextPlaceholder}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
+              className="w-full px-4 py-3 rounded-2xl bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111] resize-none"
               required
             />
 
             {descAiError && (
-              <p className="text-xs text-[#EF4444]">{descAiError}</p>
+              <p className="text-xs text-[#A94438]">{descAiError}</p>
             )}
 
             {descSuggestion && (
-              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-3.5 space-y-2.5">
+              <div className="bg-[#EFE3C2]/80 border-l-2 border-[#D96B43] p-3.5 space-y-2 rounded-r-2xl">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8C3B1E]">
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Suggested Improvement</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setDescSuggestion(null)}
-                    className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    className="text-xs text-[#7B7058] hover:text-[#111111] cursor-pointer"
                   >
                     Dismiss
                   </button>
                 </div>
-                <p className="text-xs sm:text-[13px] text-[#111827] leading-relaxed">
+                <p className="text-xs sm:text-[13px] text-[#111111] leading-relaxed">
                   {descSuggestion.improvedDescription}
                 </p>
                 {descSuggestion.tips.length > 0 && (
-                  <ul className="space-y-1 text-xs text-[#6B7280] list-disc pl-4">
+                  <ul className="space-y-1 text-xs text-[#5E543E] list-disc pl-4">
                     {descSuggestion.tips.map((tip, i) => (
                       <li key={i}>{tip}</li>
                     ))}
                   </ul>
                 )}
-                <div className="flex justify-end">
+                <div className="flex items-center gap-4 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => {
                       setDescription(descSuggestion.improvedDescription);
                       setDescSuggestion(null);
                     }}
-                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+                    className="text-[#111111] underline underline-offset-4 hover:text-[#2E6F4E] cursor-pointer"
                   >
                     Apply Suggestion
                   </button>
@@ -1066,10 +1066,10 @@ export function PostProjectModal({
           {/* Clean Tag & AI Suggest Reviewers Section */}
           <div className="space-y-2.5 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-[#111827]">
+              <span className="text-sm font-medium text-[#111111]">
                 Tag Reviewers (Optional)
               </span>
-              <div className="flex flex-wrap items-center gap-2.5 max-w-full">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {peerUsers.length > 0 && (
                   <select
                     aria-label="Tag a reviewer manually"
@@ -1077,7 +1077,7 @@ export function PostProjectModal({
                     onChange={(e) => {
                       if (e.target.value) toggleTaggedReviewer(e.target.value);
                     }}
-                    className="max-w-full text-xs text-[#6B7280] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    className="text-xs text-[#3F392C] bg-[#EFE3C2] border border-[#DFCE9F] rounded-full px-3 py-1.5 focus:outline-none focus:border-[#111111]"
                   >
                     <option value="">+ Tag someone</option>
                     {peerUsers
@@ -1093,7 +1093,7 @@ export function PostProjectModal({
                   type="button"
                   disabled={suggestingReviewers}
                   onClick={handleSuggestReviewers}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#111111] hover:text-[#5E543E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
@@ -1113,7 +1113,7 @@ export function PostProjectModal({
                       key={uid}
                       type="button"
                       onClick={() => toggleTaggedReviewer(uid)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF2FF] text-[#4338CA] text-xs font-medium hover:bg-[#E0E7FF] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFE3C2] border border-[#111111] text-[#111111] text-xs font-medium hover:bg-[#DFCE9F] cursor-pointer"
                     >
                       <span>@{u.name}</span>
                       <X className="w-3 h-3" aria-hidden="true" />
@@ -1124,11 +1124,11 @@ export function PostProjectModal({
             )}
 
             {reviewerAiError && (
-              <p className="text-xs text-[#EF4444]">{reviewerAiError}</p>
+              <p className="text-xs text-[#A94438]">{reviewerAiError}</p>
             )}
 
             {reviewerSuggestions.length > 0 && (
-              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
+              <div className="rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F] divide-y divide-[#DFCE9F]">
                 {reviewerSuggestions.map((sug) => {
                   const u = userMap.get(sug.userId);
                   if (!u) return null;
@@ -1144,11 +1144,11 @@ export function PostProjectModal({
                     : [];
 
                   return (
-                    <div key={u.id} className="p-3 space-y-2.5">
+                    <div key={u.id} className="p-3.5 space-y-2">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="min-w-0">
                           <span
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5"
+                            className="w-8 h-8 rounded-full border border-[#DFCE9F] flex items-center justify-center text-xs font-bold shrink-0 mt-0.5"
                             style={{
                               backgroundColor: u.avatarBg,
                               color: u.avatarText,
@@ -1163,7 +1163,7 @@ export function PostProjectModal({
                                 onClick={() =>
                                   setInspectedUserId(isInspecting ? null : u.id)
                                 }
-                                className="text-xs font-semibold text-[#111827] hover:text-[#4F46E5] hover:underline cursor-pointer"
+                                className="text-xs font-semibold text-[#111111] hover:underline underline-offset-2 cursor-pointer"
                               >
                                 {u.name}
                               </button>
@@ -1173,12 +1173,12 @@ export function PostProjectModal({
                                 onClick={() =>
                                   setInspectedUserId(isInspecting ? null : u.id)
                                 }
-                                className="text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                                className="text-[11px] font-medium text-[#5E543E] underline underline-offset-2 hover:text-[#111111] cursor-pointer"
                               >
                                 {isInspecting ? 'Hide profile' : 'View profile'}
                               </button>
                             </div>
-                            <p className="text-xs text-[#6B7280] mt-0.5 leading-snug">
+                            <p className="text-xs text-[#5E543E] mt-0.5 leading-snug">
                               {sug.reason}
                             </p>
                           </div>
@@ -1186,11 +1186,11 @@ export function PostProjectModal({
                         <button
                           type="button"
                           onClick={() => toggleTaggedReviewer(u.id)}
-                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
-                            isTagged
-                              ? 'bg-[#10B981] text-white'
-                              : 'bg-white border border-[#D1D5DB] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
-                          }`}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium shrink-0 cursor-pointer transition-colors ${
+                              isTagged
+                                ? 'bg-[#2E6F4E] text-white'
+                                : 'bg-[#FBF5E3] border border-[#DFCE9F] text-[#111111] hover:border-[#111111]'
+                            }`}
                         >
                           {isTagged ? (
                             <>
@@ -1207,13 +1207,13 @@ export function PostProjectModal({
                       </div>
 
                       {isInspecting && reviewerSummary && (
-                        <div className="pt-2.5 border-t border-[#E5E7EB] space-y-1.5 text-xs">
-                          <div className="text-[#6B7280]">
-                            <span className="font-medium text-[#111827]">{u.role}</span>
+                        <div className="pt-2 border-t border-[#DFCE9F] space-y-1 text-xs text-[#5E543E]">
+                          <div className="text-[#5E543E]">
+                            <span className="font-semibold text-[#111111]">{u.role}</span>
                             {' · '}
                             {u.primaryCraft}
                             {' · '}
-                            <span className="tabular-nums">
+                            <span className="font-mono tabular-nums">
                               {reviewerSummary.totalPoints} pts
                             </span>
                             {' · '}
@@ -1224,10 +1224,10 @@ export function PostProjectModal({
                                 : 'people helped'}
                             </span>
                           </div>
-                          <p className="text-[#374151] leading-relaxed">{u.bio}</p>
+                          <p className="text-[#3F392C] leading-relaxed">{u.bio}</p>
                           {earnedTitles.length > 0 && (
-                            <p className="text-[11px] text-[#6B7280]">
-                              <span className="font-medium text-[#111827]">Badges: </span>
+                            <p className="text-[11px]">
+                              <span className="font-semibold text-[#111111]">Badges: </span>
                               {earnedTitles.join(' · ')}
                             </p>
                           )}
@@ -1245,7 +1245,7 @@ export function PostProjectModal({
             <button
               type="button"
               onClick={() => setShowOptionalImage(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] underline underline-offset-4 hover:opacity-75 cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Add optional screenshot or cover image</span>
@@ -1253,10 +1253,10 @@ export function PostProjectModal({
           ) : (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-[#111827]">
+                <span className="text-sm font-medium text-[#111111]">
                   {craftPrompts.visualLabel}
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2">
                   {!isVisualCraft && (
                     <button
                       type="button"
@@ -1265,12 +1265,12 @@ export function PostProjectModal({
                         chooseImageUrl('');
                         setHasCustomImage(false);
                       }}
-                      className="text-xs text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                      className="text-xs text-[#5E543E] hover:text-[#111111] cursor-pointer"
                     >
                       Remove
                     </button>
                   )}
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#111827] hover:bg-[#E5E7EB]/70 cursor-pointer px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] transition-colors">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#111111] bg-[#FBF5E3] border border-[#DFCE9F] hover:border-[#111111] cursor-pointer px-3 py-1 rounded-full transition-colors">
                     <Upload className="w-3.5 h-3.5" />
                     <span>Upload</span>
                     <input
@@ -1284,7 +1284,7 @@ export function PostProjectModal({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-start">
-                <div className="sm:col-span-2 aspect-[4/3] rounded-xl overflow-hidden bg-[#F8F9FA] border border-[#E5E7EB]">
+                <div className="sm:col-span-2 aspect-[4/3] rounded-2xl overflow-hidden bg-[#EADEC0] border border-[#DFCE9F]">
                   {previewUrl || imageUrl ? (
                     <img
                       src={previewUrl || imageUrl}
@@ -1293,7 +1293,7 @@ export function PostProjectModal({
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#6B7280]">
+                    <div className="w-full h-full flex items-center justify-center text-[#7B7058]">
                       <ImagePlus className="w-6 h-6" />
                     </div>
                   )}
@@ -1311,7 +1311,7 @@ export function PostProjectModal({
                         ? `${pendingFile.name} (uploads when you post)`
                         : 'Paste an https:// image URL or pick a sample'
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    className="w-full px-3.5 py-2 rounded-full border border-[#DFCE9F] bg-[#FBF5E3] text-xs text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]"
                   />
                   <div className="flex flex-wrap gap-1.5">
                     {SAMPLE_SHOWCASES.map((sample) => (
@@ -1322,10 +1322,10 @@ export function PostProjectModal({
                           chooseImageUrl(sample.url);
                           setHasCustomImage(true);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                           !pendingFile && imageUrl === sample.url
-                            ? 'bg-[#4F46E5] text-white'
-                            : 'bg-[#F8F9FA] border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827]'
+                            ? 'bg-[#111111] text-white'
+                            : 'bg-[#FBF5E3] border border-[#DFCE9F] text-[#5E543E] hover:text-[#111111] hover:border-[#111111]'
                         }`}
                       >
                         {sample.label}
@@ -1338,7 +1338,7 @@ export function PostProjectModal({
                       value={liveUrl}
                       onChange={(e) => setLiveUrl(e.target.value)}
                       placeholder={craftPrompts.linkPlaceholder}
-                      className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                      className="w-full px-3.5 py-2 rounded-full border border-[#DFCE9F] bg-[#FBF5E3] text-xs text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]"
                     />
                   )}
                 </div>
@@ -1346,12 +1346,12 @@ export function PostProjectModal({
             </div>
           )}
 
-          {error && <p className="text-sm text-[#EF4444]">{error}</p>}
+          {error && <p className="text-sm text-[#A94438]">{error}</p>}
         </form>
 
         {/* Responsive Modal Footer */}
-        <div className="px-4 py-3.5 sm:px-6 border-t border-[#E5E7EB] bg-white flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 text-xs text-[#6B7280]">
+        <div className="px-5 py-4 sm:px-6 border-t border-[#E2D4AE] bg-[#FBF5E3] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 text-xs text-[#7B7058]">
             <span>Posting in</span>
             <CraftTag craft={craft} />
           </div>
@@ -1359,7 +1359,7 @@ export function PostProjectModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#5E543E] hover:text-[#111111] cursor-pointer"
             >
               Cancel
             </button>
@@ -1367,7 +1367,7 @@ export function PostProjectModal({
               type="submit"
               form="post-project-form"
               disabled={submitting}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               {submitting ? (pendingFile ? 'Uploading image...' : 'Publishing...') : 'Publish Project'}
             </button>
@@ -1381,21 +1381,21 @@ export function PostProjectModal({
 export function HowItWorksModal({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111827]/40 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171511]/45 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="how-modal-title"
     >
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-xl border border-[#E5E7EB]">
-        <div className="px-4 py-4 sm:px-6 border-b border-[#E5E7EB] flex items-start justify-between gap-4 shrink-0">
+      <div className="bg-[#FBF5E3] rounded-t-[28px] sm:rounded-[28px] max-w-xl w-full max-h-[90dvh] flex flex-col overflow-hidden border border-[#DFCE9F]">
+        <div className="px-5 py-4 sm:px-6 border-b border-[#E2D4AE] flex items-start justify-between gap-4 shrink-0">
           <div>
             <h2
               id="how-modal-title"
-              className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight"
+              className="font-display text-lg sm:text-xl font-medium text-[#111111] tracking-tight"
             >
               How Show Your Work Rewards Usefulness
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
+            <p className="text-xs sm:text-sm text-[#5E543E] mt-1">
               No likes, no follower counts, no popularity contests—only honest critique.
             </p>
           </div>
@@ -1403,59 +1403,59 @@ export function HowItWorksModal({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-[#F8F9FA] transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full bg-[#EADCB8] hover:bg-[#DFCE9F] text-[#111111] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
-          <ol className="space-y-3 text-sm text-[#374151] mb-6">
-            <li className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
-              <span className="font-semibold text-[#111827]">1. Post with a question.</span>{' '}
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1">
+          <ol className="space-y-3 text-sm text-[#3F392C] mb-6">
+            <li className="p-4 rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F]">
+              <span className="font-semibold text-[#111111]">1. Post with a question.</span>{' '}
               Creators publish finished work publicly and pin one concrete question they want answered.
             </li>
-            <li className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
-              <span className="font-semibold text-[#111827]">2. Leave structured feedback.</span>{' '}
+            <li className="p-4 rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F]">
+              <span className="font-semibold text-[#111111]">2. Leave structured feedback.</span>{' '}
               Reviewers answer what works, what to change, and can drop numbered pins directly onto design images.
             </li>
-            <li className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
-              <span className="font-semibold text-[#111827]">3. Only the creator marks utility.</span>{' '}
-              Creators mark helpful reviews once as <span className="font-medium text-[#111827]">Was Helpful (+1 pt)</span> or{' '}
-              <span className="font-medium text-[#10B981]">Improved My Work (+2 pts)</span>.
+            <li className="p-4 rounded-2xl bg-[#EFE3C2]/65 border border-[#DFCE9F]">
+              <span className="font-semibold text-[#111111]">3. Only the creator marks utility.</span>{' '}
+              Creators mark helpful reviews once as <span className="font-semibold text-[#111111]">Was Helpful (+1 pt)</span> or{' '}
+              <span className="font-semibold text-[#1B4D32]">Improved My Work (+2 pts)</span>.
             </li>
           </ol>
 
-          <div className="border-t border-[#E5E7EB] pt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-2.5">
+          <div className="border-t border-[#E2D4AE] pt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7B7058] mb-2.5">
               Per-Craft Level Thresholds
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div className="p-2.5 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB]">
-                <div className="font-semibold text-[#4B5563]">New</div>
-                <div className="text-[#6B7280] mt-0.5 tabular-nums">0 points</div>
+              <div className="p-3 rounded-2xl bg-[#E8DCBA] border border-[#D8C9A2]">
+                <div className="font-semibold text-[#4A4231]">New</div>
+                <div className="text-[#5E543E] mt-0.5 tabular-nums font-mono">0 points</div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#E0F2FE] border border-[#BAE6FD]">
-                <div className="font-semibold text-[#0369A1]">Rising</div>
-                <div className="text-[#0369A1]/85 mt-0.5 tabular-nums">2+ pts · 2 creators</div>
+              <div className="p-3 rounded-2xl bg-[#DFE8EE] border border-[#C7D6E0]">
+                <div className="font-semibold text-[#1E3A5F]">Rising</div>
+                <div className="text-[#1E3A5F] mt-0.5 tabular-nums font-mono">2+ pts · 2 creators</div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#F3E8FF] border border-[#E9D5FF]">
-                <div className="font-semibold text-[#7E22CE]">Trusted</div>
-                <div className="text-[#7E22CE]/85 mt-0.5 tabular-nums">5+ pts · 2 creators</div>
+              <div className="p-3 rounded-2xl bg-[#E7DDF0] border border-[#D4C3E3]">
+                <div className="font-semibold text-[#542D78]">Trusted</div>
+                <div className="text-[#542D78] mt-0.5 tabular-nums font-mono">5+ pts · 2 creators</div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#FEF3C7] border border-[#FDE68A]">
-                <div className="font-semibold text-[#B45309]">Expert</div>
-                <div className="text-[#B45309]/85 mt-0.5 tabular-nums">15+ pts · 2 creators</div>
+              <div className="p-3 rounded-2xl bg-[#F4DFB0] border border-[#E5C98B]">
+                <div className="font-semibold text-[#784708]">Expert</div>
+                <div className="text-[#784708] mt-0.5 tabular-nums font-mono">15+ pts · 2 creators</div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="px-4 py-3.5 sm:px-6 border-t border-[#E5E7EB] flex justify-end shrink-0">
+        <div className="px-5 py-4 sm:px-6 border-t border-[#E2D4AE] flex justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] cursor-pointer"
+            className="px-6 py-2.5 text-sm font-medium text-white bg-[#111111] rounded-full hover:bg-[#2A261E] cursor-pointer transition-colors"
           >
             Got It
           </button>

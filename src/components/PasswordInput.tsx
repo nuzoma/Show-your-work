@@ -42,7 +42,7 @@ export function PasswordInput({
         aria-label={visible ? 'Hide password' : 'Show password'}
         aria-pressed={visible}
         aria-controls={id}
-        className="absolute inset-y-0 right-0 flex items-center px-3 text-[#6B7280] hover:text-[#111827] cursor-pointer rounded-r-xl"
+        className="absolute inset-y-0 right-0 flex items-center px-3 text-[#7B7058] hover:text-[#111111] cursor-pointer rounded-r-full"
       >
         <Icon className="w-4 h-4" aria-hidden="true" />
       </button>
