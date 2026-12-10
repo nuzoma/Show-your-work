@@ -12,7 +12,7 @@ interface ResetPasswordViewProps {
 }
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]';
+  'w-full px-4 py-2.5 rounded-full bg-[#F5E9C8]/55 border border-[#DFCE9F] text-sm text-[#111111] placeholder:text-[#7B7058] focus:bg-white focus:outline-none focus:border-[#111111]';
 
 /** The page a reset email links to (#reset-password/<token>). */
 export function ResetPasswordView({ onReset, onRequestNewLink, onCancel }: ResetPasswordViewProps) {
@@ -42,18 +42,18 @@ export function ResetPasswordView({ onReset, onRequestNewLink, onCancel }: Reset
 
   return (
     <div className="max-w-md mx-auto px-4 py-12 sm:py-16">
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-xs p-6 sm:p-8">
-        <div className="w-10 h-10 rounded-full bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center mb-4">
+      <div className="bg-[#FBF5E3] rounded-[28px] border border-[#E2D4AE] p-6 sm:p-8">
+        <div className="w-10 h-10 rounded-full bg-[#EADCB8] text-[#111111] flex items-center justify-center mb-4">
           <KeyRound className="w-5 h-5" aria-hidden="true" />
         </div>
-        <h1 className="text-xl font-bold text-[#111827] tracking-tight">Choose a new password</h1>
-        <p className="text-sm text-[#6B7280] mt-1 mb-6">
+        <h1 className="font-display text-2xl font-semibold text-[#111111] tracking-tight">Choose a new password</h1>
+        <p className="text-sm text-[#5E543E] mt-1 mb-6">
           After you save it, you're logged out everywhere. Log in again with the new password.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
-            <label htmlFor="reset-password" className="block text-sm font-medium text-[#111827] mb-1">
+            <label htmlFor="reset-password" className="block text-sm font-medium text-[#111111] mb-1.5">
               New password
             </label>
             <PasswordInput
@@ -67,13 +67,13 @@ export function ResetPasswordView({ onReset, onRequestNewLink, onCancel }: Reset
           </div>
 
           {error && (
-            <div role="alert" className="text-sm text-[#EF4444]">
+            <div role="alert" className="text-sm text-[#A94438]">
               <p>{error}</p>
               {linkDead && (
                 <button
                   type="button"
                   onClick={onRequestNewLink}
-                  className="mt-1 font-medium text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                  className="mt-1 font-medium text-[#111111] underline underline-offset-4 hover:opacity-75 cursor-pointer"
                 >
                   Send me a new link
                 </button>
@@ -85,14 +85,14 @@ export function ResetPasswordView({ onReset, onRequestNewLink, onCancel }: Reset
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-sm font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#5E543E] hover:text-[#111111] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] rounded-full hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#111111] rounded-full hover:bg-[#2A261E] disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Saving...' : 'Save new password'}
             </button>

@@ -431,7 +431,7 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-[#111827]">
+    <div className="min-h-screen flex flex-col bg-[#F5E9C8] text-[#111111]">
       <Navbar
         currentUser={currentUser}
         users={users}
@@ -450,23 +450,23 @@ export default function App() {
       <div className="flex-1">
         {loading ? (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="bg-white rounded-2xl border border-[#E5E7EB] p-4 h-96 animate-pulse"
+                  className="bg-[#FBF5E3] rounded-[26px] border border-[#E2D4AE] p-5 h-96 animate-pulse"
                 />
               ))}
             </div>
           </div>
         ) : error ? (
           <div className="max-w-lg mx-auto px-4 py-16 text-center">
-            <div className="bg-white rounded-2xl p-8 border border-[#E5E7EB] shadow-xs">
-              <p className="text-base font-semibold text-[#EF4444]">{error}</p>
+            <div className="bg-[#FBF5E3] rounded-[28px] p-8 border border-[#E2D4AE]">
+              <p className="text-base font-semibold text-[#A94438]">{error}</p>
               <button
                 type="button"
                 onClick={loadState}
-                className="mt-4 px-5 py-2 text-sm font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-full cursor-pointer"
+                className="mt-4 px-6 py-2.5 text-sm font-medium text-white bg-[#111111] hover:bg-[#2A261E] rounded-full cursor-pointer transition-colors"
               >
                 Retry
               </button>
@@ -544,21 +544,21 @@ export default function App() {
         )}
       </div>
 
-      <footer className="border-t border-[#E5E7EB] bg-white mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280] text-center sm:text-left">
-          <span>Show Your Work · Structured critique over popularity</span>
-          <div className="flex flex-wrap items-center justify-center gap-5">
+      <footer className="border-t border-[#E2D4AE] bg-[#F5E9C8] mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5E543E] text-center sm:text-left">
+          <span className="font-medium">Show Your Work · Structured critique over popularity</span>
+          <div className="flex flex-wrap items-center justify-center gap-6">
             <button
               type="button"
               onClick={() => navigate({ name: 'feed' })}
-              className="hover:text-[#111827] cursor-pointer"
+              className="hover:text-[#111111] font-medium cursor-pointer transition-colors"
             >
               Project Feed
             </button>
             <button
               type="button"
               onClick={() => setShowHowItWorks(true)}
-              className="hover:text-[#111827] cursor-pointer"
+              className="hover:text-[#111111] font-medium cursor-pointer transition-colors"
             >
               Scoring Rules
             </button>
@@ -570,15 +570,15 @@ export default function App() {
         <div
           role={toast.tone === 'error' ? 'alert' : 'status'}
           aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
-          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold ${
-            toast.tone === 'error' ? 'bg-[#DC2626]' : 'bg-[#10B981]'
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50 flex items-center justify-between gap-2.5 bg-[#111111] text-[#FBF5E3] px-5 py-3 text-sm font-medium ${
+            toast.tone === 'error' ? 'rounded-[22px]' : 'rounded-full'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             {toast.tone === 'error' ? (
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-[#F87171]" strokeWidth={2} aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#4ADE80]" strokeWidth={2} aria-hidden="true" />
             )}
             <span className={toast.tone === 'error' ? '' : 'truncate'}>{toast.message}</span>
           </div>
@@ -586,9 +586,9 @@ export default function App() {
             type="button"
             onClick={() => setToast(null)}
             aria-label="Dismiss notification"
-            className="ml-1 p-0.5 rounded hover:bg-white/15 cursor-pointer shrink-0"
+            className="ml-1 p-0.5 rounded-full hover:bg-white/15 cursor-pointer shrink-0"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         </div>
       )}
