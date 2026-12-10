@@ -51,7 +51,7 @@ export function CraftTag({
 
   return (
     <span
-      className={`inline-flex items-center rounded-full font-semibold whitespace-nowrap shrink-0 ${theme.bg} ${theme.text} ${pad}`}
+      className={`inline-flex items-center rounded-full border font-semibold tracking-tight whitespace-nowrap shrink-0 ${theme.bg} ${theme.border} ${theme.text} ${pad}`}
     >
       <CraftIcon craft={craft} className={size === 'md' ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
       <span>{craft}</span>
@@ -73,8 +73,8 @@ export function LevelBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap shrink-0 ${theme.bg} ${theme.text} ${
-        large ? 'px-3.5 py-1.5 text-sm' : 'px-2.5 py-0.5 text-xs'
+      className={`inline-flex items-center gap-1.5 rounded-full border font-semibold whitespace-nowrap shrink-0 ${theme.bg} ${theme.border} ${theme.text} ${
+        large ? 'px-4 py-1.5 text-sm' : 'px-2.5 py-0.5 text-xs'
       }`}
     >
       <Award className={large ? 'w-4 h-4' : 'w-3 h-3'} aria-hidden="true" />
@@ -85,7 +85,7 @@ export function LevelBadge({
 
 export function FoundingTag() {
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] bg-[#FEF3C7] rounded-full px-2.5 py-0.5 whitespace-nowrap shrink-0">
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#784708] bg-[#F4DFB0] border border-[#E5C98B] rounded-full px-2.5 py-0.5 whitespace-nowrap shrink-0">
       <Sparkles className="w-3 h-3" aria-hidden="true" />
       <span>Founding Reviewer</span>
     </span>
