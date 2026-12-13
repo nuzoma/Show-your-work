@@ -55,6 +55,9 @@ export function SettingsView({
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 
   useEffect(() => {
     setName(currentUser.name);
@@ -101,6 +104,17 @@ export function SettingsView({
       setError(err instanceof Error ? err.message : 'Unable to save settings.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    setSignOutError('');
+    try {
+      onSignOut();
+    } catch (err) {
+      setSignOutError(err instanceof Error ? err.message : 'Cannot log out.');
+      setSigningOut(false);
     }
   }
 
@@ -371,7 +385,10 @@ export function SettingsView({
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={onSignOut}
+            onClick={() => {
+              setSignOutError("");
+              setConfirmingSignOut(true)
+            }}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#B91C1C] bg-[#FBF0EC] border border-[#E8BEB0] hover:bg-[#F5DCD4] rounded-full cursor-pointer whitespace-nowrap transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
@@ -379,6 +396,50 @@ export function SettingsView({
           </button>
         </div>
       </section>
+      {confirmingSignOut && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171511]/50 backdrop-blur-[2px] p-0 sm:p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="sign-out-title"
+          aria-describedby="sign-out-desc"
+        >
+          <div className="bg-[#FBF5E3] rounded-t-[26px] sm:rounded-[26px] max-w-md w-full p-5 sm:p-6 shadow-xl border border-[#E2D4AE] space-y-4">
+            <div>
+              <h2 id="sign-out-title" className="font-display text-lg font-semibold text-[#111111] tracking-tight">
+                Are you sure you want to sign out?
+              </h2>
+              <p id="sign-out-desc" className="text-sm text-[#5E543E] mt-1.5">
+                This signs you out of the application.
+              </p>
+            </div>
+            {signOutError && (
+              <p role="alert" className="text-sm text-[#B91C1C] font-medium">
+                {signOutError}
+              </p>
+            )}
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => setConfirmingSignOut(false)}
+                className="px-4 py-2 text-sm font-semibold rounded-full text-[#111111] bg-[#F5E9C8] border border-[#D4C49B] hover:border-[#111111] disabled:opacity-50 cursor-pointer"
+                autoFocus
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleSignOut}
+                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#B91C1C] rounded-full hover:bg-[#991B1B] disabled:opacity-50 cursor-pointer"
+              >
+                {signingOut ? 'Signing Out...' : 'Sign Out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -188,7 +188,7 @@ export function ProjectFeed({
           </div>
 
           {/* Right: Search */}
-          <div className="w-full lg:w-80 xl:w-96 shrink-0">
+          {/* <div className="w-full lg:w-80 xl:w-96 shrink-0">
             <div className="relative w-full">
               <Search
                 className="w-4 h-4 text-[#7B7058] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -204,7 +204,7 @@ export function ProjectFeed({
                 className="w-full pl-11 pr-4 py-3 text-sm bg-[#FBF5E3] rounded-full border border-[#DFCE9F] text-[#111111] placeholder:text-[#7B7058] focus:outline-none focus:border-[#111111]"
               />
             </div>
-          </div>
+          </div> */}
         </div>
       </section>
 
